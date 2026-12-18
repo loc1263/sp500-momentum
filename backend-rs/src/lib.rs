@@ -24,6 +24,7 @@ pub mod logx;
 pub mod market;
 pub mod model;
 pub mod numfmt;
+pub mod panel;
 pub mod pricecache;
 pub mod quant;
 pub mod repo;

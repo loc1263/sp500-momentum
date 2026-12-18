@@ -8,9 +8,9 @@ use std::path::Path;
 use anyhow::{bail, Result};
 use topwx::cli::{self, flag, value, Flags, Opt, Parsed};
 use topwx::config::{self, Config};
-use topwx::{actual, cleanup, desviacion, errs, etfq, evaluator, history, logx, market, quant, report, sector, visor, yahoo};
+use topwx::{actual, cleanup, console, desviacion, errs, etfq, evaluator, history, logx, market, panel, quant, report, sector, visor, yahoo};
 
-pub const NAMES: &[&str] = &["actual", "etfq", "quant", "evaluator", "visor", "desviacion", "sector", "export", "prune"];
+pub const NAMES: &[&str] = &["actual", "etfq", "quant", "evaluator", "visor", "desviacion", "sector", "panel", "export", "prune"];
 
 pub async fn run(name: &str, args: &[String]) -> Result<()> {
     match name {
@@ -21,6 +21,7 @@ pub async fn run(name: &str, args: &[String]) -> Result<()> {
         "visor" => run_visor(args).await,
         "desviacion" => run_desviacion(args).await,
         "sector" => run_sector(args).await,
+        "panel" => run_panel(args).await,
         "export" => run_export(args),
         "prune" => run_prune(args),
         _ => bail!("comando desconocido: {name}\nUso: topwx {{{}}} [opciones]", NAMES.join("|")),
@@ -142,6 +143,35 @@ async fn run_sector(args: &[String]) -> Result<()> {
     let (headers, rows) = payload.table();
     logx::table(&headers, &rows, 2);
     Ok(())
+}
+
+async fn run_panel(args: &[String]) -> Result<()> {
+    const OPTS: &[Opt] = &[
+        value("simbolos", "Solo estos símbolos, separados por coma (modo parcial: los archivos llevan el sufijo _parcial)"),
+        value("limite", "Solo las primeras N empresas (o gestores) (modo parcial)"),
+        value("anios", "Años de historia, en lugar de [panel.prices] y [panel.sec] years"),
+    ];
+    let desc = format!("Panel SP500: precios, SEC (fundamentales), indicadores, carteras 13F y análisis (JSON del sitio). Sin etapas corre todas: {}", panel::ETAPAS.join(", "));
+    let Some(f) = parse("panel", &desc, OPTS, args)? else { return Ok(()) };
+    let etapas = panel::elegir_etapas(&f.args)?;
+    let mut o = panel::Opciones { limite: f.get::<usize>("limite")?.unwrap_or(0), anios: f.get::<i64>("anios")?.unwrap_or(0), ..Default::default() };
+    for s in f.string("simbolos").split(',') {
+        let s = s.trim().to_uppercase();
+        if s.is_empty() {
+            continue;
+        }
+        if !panel::simbolo_valido(&s) {
+            bail!("símbolo no válido: {s:?}");
+        }
+        o.simbolos.push(s);
+    }
+    let cfg = start(&f.config())?;
+    let y = new_yahoo(&cfg).await?;
+    let (informes, res) = panel::datos(&cfg, y, &o, &etapas).await;
+    for inf in &informes {
+        console::etapa(&format!("Panel · {}: {} procesados, {} fallidos, {:.1} s", inf.etapa, inf.procesados, inf.fallidos.len(), inf.duracion.as_secs_f64()), &inf.detalle);
+    }
+    res
 }
 
 fn run_export(args: &[String]) -> Result<()> {

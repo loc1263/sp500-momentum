@@ -1,6 +1,6 @@
 [package]
 name = "topwx"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2021"
 rust-version = "1.88"
 description = "Momentum y Scores: backend en Rust (datos del sitio estático)"
@@ -26,3 +26,4 @@ scraper = "0.23"
 
 [dev-dependencies]
 tempfile = "3"
+tokio = { version = "1", features = ["test-util"] }

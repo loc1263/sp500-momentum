@@ -64,6 +64,19 @@ fn plain(m: &str, exp: i32) -> String {
     }
 }
 
+/// Como `strconv.FormatFloat(x, 'f', -1, 64)`: los dígitos más cortos que recuperan el número, sin notación científica.
+pub fn fixed(x: f64) -> String {
+    if !x.is_finite() {
+        return x.to_string();
+    }
+    if x == 0.0 {
+        return if x.is_sign_negative() { "-0".into() } else { "0".into() };
+    }
+    let s = shortest(x);
+    let (m, e) = s.split_once('e').expect("exponente");
+    plain(m, e.parse().expect("exponente"))
+}
+
 pub fn opt(x: Option<f64>) -> String {
     x.map_or("null".into(), num)
 }
@@ -88,6 +101,9 @@ mod tests {
         assert_eq!(num(0.000123), "0.000123");
         assert_eq!(num(-12.5), "-12.5");
         assert_eq!(num(200.10000610351562), "200.10000610351562");
+        assert_eq!(fixed(1.5e21), "1500000000000000000000");
+        assert_eq!(fixed(0.0000001), "0.0000001");
+        assert_eq!(fixed(1234.5), "1234.5");
         assert_eq!(num(f64::NAN), "null");
         assert_eq!(opt(None), "null");
         assert_eq!(string("a\"b"), "\"a\\\"b\"");
