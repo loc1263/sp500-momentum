@@ -28,10 +28,19 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+      # ubuntu-latest trae rustup; se fija el canal estable porque el crate exige Rust 1.88 o superior.
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal --no-self-update
+
+      - name: Caché de cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            backend/target
+          key: cargo-${{ hashFiles('backend/Cargo.lock') }}
+          restore-keys: cargo-
 
       # La base SQLite es solo caché: si se pierde, se vuelven a bajar los precios y el historial se restaura de
       # backend/history/history.json. Cada ejecución guarda su propia clave y restaura la más reciente.
@@ -42,25 +51,17 @@ jobs:
           key: topwx-db-${{ github.run_id }}
           restore-keys: topwx-db-
 
-      # Se compila con el Go de go.mod (staticcheck debe estar hecho con una versión igual o más nueva que la del módulo).
-      # Versión fija para que un release nuevo no frene la publicación; subirla a propósito.
-      - name: Linter del backend (staticcheck)
-        working-directory: backend
-        run: |
-          go install honnef.co/go/tools/cmd/staticcheck@v0.8.1
-          staticcheck ./...
-
       - name: Tests del backend
         working-directory: backend
-        run: go test ./...
+        run: cargo test --release --locked
 
       - name: Pipeline
         working-directory: backend
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
         run: |
-          go build -o bin/topwx ./cmd/topwx
-          ./bin/topwx pipeline
+          cargo build --release --locked
+          ./target/release/topwx pipeline
 
       - name: Detectar cambios en el historial
         id: historial
