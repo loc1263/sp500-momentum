@@ -1,0 +1,97 @@
+// Los comandos del programa: cada uno define sus opciones, carga la configuración y llama al módulo que hace el trabajo.
+//
+// Autor: Luis Oyanader C + Claude
+// Fecha: 2026-12-18
+
+use std::path::Path;
+
+use anyhow::{bail, Result};
+use topwx::cli::{self, flag, value, Flags, Opt, Parsed};
+use topwx::config::{self, Config};
+use topwx::{actual, cleanup, errs, history, logx, market, report, yahoo};
+
+pub const NAMES: &[&str] = &["actual", "export", "prune"];
+
+pub async fn run(name: &str, args: &[String]) -> Result<()> {
+    match name {
+        "actual" => run_actual(args).await,
+        "export" => run_export(args),
+        "prune" => run_prune(args),
+        _ => bail!("comando desconocido: {name}\nUso: topwx {{{}}} [opciones]", NAMES.join("|")),
+    }
+}
+
+/// Lee las opciones del comando; `None` si se pidió la ayuda.
+fn parse(name: &str, description: &str, opts: &[Opt], args: &[String]) -> Result<Option<Flags>> {
+    Ok(match cli::parse(name, description, opts, args)? {
+        Parsed::Run(f) => Some(f),
+        Parsed::Help => None,
+    })
+}
+
+/// Carga la configuración, abre el log y restaura el historial si la base está vacía.
+fn start(path: &str) -> Result<Config> {
+    let (cfg, existed) = config::load(Path::new(path))?;
+    logx::init(&logx::Options {
+        dir: cfg.output.log_dir.clone(),
+        debug_file: cfg.output.log_file.clone(),
+        console_file: cfg.output.console_log.clone(),
+        keep_days: cfg.output.log_days,
+    });
+    log::debug!("Comando: topwx {}", std::env::args().skip(1).collect::<Vec<_>>().join(" "));
+    if existed {
+        log::info!("Configuración cargada desde {path}");
+    } else {
+        log::warn!("{}", errs::CFG_MISSING.msg(format!("No existe {path}, uso valores por defecto")));
+    }
+    history::restore(&cfg)?;
+    Ok(cfg)
+}
+
+async fn new_yahoo(cfg: &Config) -> Result<rohoo::Client> {
+    Ok(yahoo::new(&cfg.data.user_agent).await?)
+}
+
+async fn run_actual(args: &[String]) -> Result<()> {
+    const OPTS: &[Opt] = &[
+        flag("no-cache", "Ignora lo descargado hoy y vuelve a descargar"),
+        value("months", "Plazo en meses (default: [actual] months del config)"),
+        value("top-n", "Cantidad de acciones (default: [actual] top_n del config)"),
+        flag("large-cap", "Solo large-cap + mega-cap (config [universe] min_cap_billions)"),
+        value("min-cap-billions", "Como --large-cap con otro umbral de capitalización (miles de millones de US$)"),
+    ];
+    let Some(f) = parse("actual", "Top N actual del S&P 500", OPTS, args)? else { return Ok(()) };
+    f.no_args()?;
+    let cfg = start(&f.config())?;
+    let y = new_yahoo(&cfg).await?;
+    let months = f.get::<i64>("months")?.filter(|m| *m != 0).unwrap_or(cfg.actual.months);
+    let top_n = f.get::<usize>("top-n")?.filter(|n| *n != 0).unwrap_or(cfg.actual.top_n as usize);
+    let (cap, _) = market::explicit_min_cap(&cfg, f.flag("large-cap"), f.get::<f64>("min-cap-billions")?);
+    actual::run(&cfg, y, months, top_n, cap, !f.flag("no-cache")).await?;
+    report::export(&cfg)?;
+    Ok(())
+}
+
+fn run_export(args: &[String]) -> Result<()> {
+    let Some(f) = parse("export", "Exporta los resultados de SQLite a JSON para el sitio", &[], args)? else { return Ok(()) };
+    f.no_args()?;
+    report::export(&start(&f.config())?)?;
+    Ok(())
+}
+
+fn run_prune(args: &[String]) -> Result<()> {
+    let Some(f) = parse("prune", "Borra datos viejos de la base para no llenar el disco", &[], args)? else { return Ok(()) };
+    f.no_args()?;
+    let cfg = start(&f.config())?;
+    let rows = cleanup::run(&cfg)?;
+    let table: Vec<Vec<String>> = rows
+        .iter()
+        .map(|r| {
+            let mut c = r.name.chars();
+            let name = c.next().map(|h| h.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default();
+            vec![name, r.n.to_string()]
+        })
+        .collect();
+    logx::table(&["Datos".to_string(), "Filas borradas".to_string()], &table, 1);
+    Ok(())
+}

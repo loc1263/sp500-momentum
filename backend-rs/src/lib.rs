@@ -3,16 +3,24 @@
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-18
 
+pub mod actual;
 pub mod cleanup;
+pub mod cli;
+pub mod company;
 pub mod config;
+pub mod console;
 pub mod dateutil;
 pub mod db;
+pub mod engine;
 pub mod errs;
+pub mod gojson;
+pub mod history;
 pub mod logx;
 pub mod market;
 pub mod model;
 pub mod numfmt;
 pub mod pricecache;
 pub mod repo;
+pub mod report;
 pub mod stats;
 pub mod yahoo;
