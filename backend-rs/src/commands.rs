@@ -8,15 +8,19 @@ use std::path::Path;
 use anyhow::{bail, Result};
 use topwx::cli::{self, flag, value, Flags, Opt, Parsed};
 use topwx::config::{self, Config};
-use topwx::{actual, cleanup, errs, etfq, history, logx, market, quant, report, yahoo};
+use topwx::{actual, cleanup, desviacion, errs, etfq, evaluator, history, logx, market, quant, report, sector, visor, yahoo};
 
-pub const NAMES: &[&str] = &["actual", "etfq", "quant", "export", "prune"];
+pub const NAMES: &[&str] = &["actual", "etfq", "quant", "evaluator", "visor", "desviacion", "sector", "export", "prune"];
 
 pub async fn run(name: &str, args: &[String]) -> Result<()> {
     match name {
         "actual" => run_actual(args).await,
         "etfq" => run_etfq(args).await,
         "quant" => run_quant(args).await,
+        "evaluator" => run_evaluator(args).await,
+        "visor" => run_visor(args).await,
+        "desviacion" => run_desviacion(args).await,
+        "sector" => run_sector(args).await,
         "export" => run_export(args),
         "prune" => run_prune(args),
         _ => bail!("comando desconocido: {name}\nUso: topwx {{{}}} [opciones]", NAMES.join("|")),
@@ -96,6 +100,47 @@ async fn run_quant(args: &[String]) -> Result<()> {
     logx::out(&title);
     logx::table(&headers, &rows, 2);
     report::export(&cfg)?;
+    Ok(())
+}
+
+async fn run_evaluator(args: &[String]) -> Result<()> {
+    let Some(f) = parse("evaluator", "Evaluador de empresas: análisis fundamental de las acciones del S&P 500", &[], args)? else { return Ok(()) };
+    f.no_args()?;
+    let cfg = start(&f.config())?;
+    let y = new_yahoo(&cfg).await?;
+    let payload = evaluator::run(&cfg, y).await?;
+    let (headers, rows) = payload.summary();
+    logx::table(&headers, &rows, 1);
+    Ok(())
+}
+
+async fn run_visor(args: &[String]) -> Result<()> {
+    let Some(f) = parse("visor", "Visor: rendimientos, riesgo y comparación contra SPY de las acciones grandes y los ETFs de mayor AUM de EE. UU.", &[], args)? else { return Ok(()) };
+    f.no_args()?;
+    let cfg = start(&f.config())?;
+    let y = new_yahoo(&cfg).await?;
+    let payload = visor::run(&cfg, y).await?;
+    let (headers, rows) = payload.table();
+    logx::table(&headers, &rows, 1);
+    Ok(())
+}
+
+async fn run_desviacion(args: &[String]) -> Result<()> {
+    let Some(f) = parse("desviacion", "Canal de desviación estándar: regresión y bandas de ±1 a ±4σ del S&P 500, los ETF y el IPSA", &[], args)? else { return Ok(()) };
+    f.no_args()?;
+    let cfg = start(&f.config())?;
+    let y = new_yahoo(&cfg).await?;
+    desviacion::run(&cfg, y).await
+}
+
+async fn run_sector(args: &[String]) -> Result<()> {
+    let Some(f) = parse("sector", "Sectores: señal de rotación mensual y seguimiento de tendencia de los 11 ETF sectoriales SPDR", &[], args)? else { return Ok(()) };
+    f.no_args()?;
+    let cfg = start(&f.config())?;
+    let y = new_yahoo(&cfg).await?;
+    let payload = sector::run(&cfg, y).await?;
+    let (headers, rows) = payload.table();
+    logx::table(&headers, &rows, 2);
     Ok(())
 }
 

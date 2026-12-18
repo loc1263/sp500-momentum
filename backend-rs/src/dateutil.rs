@@ -31,6 +31,14 @@ pub fn add_months(d: NaiveDate, n: i32) -> NaiveDate {
     NaiveDate::from_ymd_opt(y, m, d.day().min(days_in(y, m))).expect("fecha válida")
 }
 
+/// Suma meses como `time.AddDate` de Go: si el día no existe en el mes de destino, se desborda al mes siguiente (31 de enero + 1 mes
+/// es el 3 de marzo, no el 28 de febrero).
+pub fn go_add_months(d: NaiveDate, n: i32) -> NaiveDate {
+    let total = d.year() * 12 + d.month0() as i32 + n;
+    let (y, m) = (total.div_euclid(12), total.rem_euclid(12) as u32 + 1);
+    NaiveDate::from_ymd_opt(y, m, 1).expect("mes válido") + Duration::days(d.day() as i64 - 1)
+}
+
 fn days_in(y: i32, m: u32) -> u32 {
     let (ny, nm) = if m == 12 { (y + 1, 1) } else { (y, m + 1) };
     (NaiveDate::from_ymd_opt(ny, nm, 1).expect("mes válido") - Duration::days(1)).day()
@@ -49,6 +57,13 @@ mod tests {
         assert_eq!(day(add_months(must_parse("2024-01-31"), 1)), "2024-02-29");
         assert_eq!(day(add_months(must_parse("2024-03-15"), -3)), "2023-12-15");
         assert_eq!(day(add_months(must_parse("2024-11-30"), 3)), "2025-02-28");
+    }
+
+    #[test]
+    fn go_add_months_overflows_like_go() {
+        assert_eq!(day(go_add_months(must_parse("2026-03-31"), -1)), "2026-03-03");
+        assert_eq!(day(go_add_months(must_parse("2026-12-18"), -6)), "2026-06-18");
+        assert_eq!(day(go_add_months(must_parse("2024-02-29"), -12)), "2023-03-01");
     }
 
     #[test]
