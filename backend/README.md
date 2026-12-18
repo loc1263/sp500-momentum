@@ -7,7 +7,7 @@ estático; los datos de Yahoo Finance salen de [rohoo](https://github.com/loc126
 
 - [Rust](https://www.rust-lang.org/tools/install) 1.88 o superior (SQLite viene incluido: `rusqlite` con la biblioteca compilada dentro).
 - Conexión a internet para las descargas.
-- Para el Panel SP500 y el grafo, el contacto que exige la SEC en la variable `SEC_USER_AGENT` («Nombre correo@dominio.com»).
+- Para el Panel SP500 y el grafo, el contacto que exige la SEC («Nombre correo@dominio.com»): en `[panel.sec] user_agent` de `backend/config.local.toml` (no se versiona) o en la variable `SEC_USER_AGENT`, que manda sobre el archivo.
 
 ## Cómo ejecutarlo
 

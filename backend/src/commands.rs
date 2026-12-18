@@ -229,8 +229,8 @@ async fn run_grafo(args: &[String]) -> Result<()> {
     let desc = "Grafo de empresas tecnológicas. Sin acción actualiza todo (extrae de la SEC, valida y regenera el JSON). Acciones:         actualizar | extraer <10k|13f|8k> [TICKER ...] | calidad [10k|13f|8k] | unir";
     let Some(f) = parse("grafo", desc, OPTS, args)? else { return Ok(()) };
     let or = |name: &str, default: &str| Some(f.string(name)).filter(|s| !s.is_empty()).unwrap_or_else(|| default.to_string());
-    let rutas = grafo::Rutas { dir: or("dir", "../tools/grafo").into(), salida: or("salida", "../frontend/public/grafo/grafo.json").into() };
-    open(&f.config(), false)?;
+    let cfg = open(&f.config(), false)?;
+    let rutas = grafo::Rutas { dir: or("dir", "../tools/grafo").into(), salida: or("salida", "../frontend/public/grafo/grafo.json").into(), contacto: cfg.panel.sec.contact() };
     let (accion, resto) = f.args.split_first().map_or(("actualizar", &[][..]), |(a, r)| (a.as_str(), r));
     match accion {
         "actualizar" => grafo::actualizar(&rutas, f.flag("aceptar-base")).await,

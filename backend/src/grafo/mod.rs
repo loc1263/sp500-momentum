@@ -29,6 +29,8 @@ use cliente::{a_json, a_json_linea, leer, preparar, Contexto};
 pub struct Rutas {
     pub dir: PathBuf,
     pub salida: PathBuf,
+    /// Contacto que exige la SEC («Nombre correo@dominio»), ya resuelto desde el entorno o la configuración.
+    pub contacto: String,
 }
 
 impl Rutas {
@@ -126,7 +128,7 @@ async fn procesar(fuente: &str, rutas: &Rutas, ctx: &Contexto, aceptar_base: boo
 /// Extrae de la SEC las tres fuentes, valida cada una y regenera el JSON del grafo. Falla si alguna fuente no se pudo actualizar (para que
 /// lo note quien lo programó).
 pub async fn actualizar(rutas: &Rutas, aceptar_base: bool) -> Result<()> {
-    let ctx = preparar(&rutas.ciks(), &[]).await.map_err(|e| anyhow!("No se pudo preparar la descarga: {e}"))?;
+    let ctx = preparar(&rutas.ciks(), &rutas.contacto, &[]).await.map_err(|e| anyhow!("No se pudo preparar la descarga: {e}"))?;
     let mut fallidas = vec![];
     for fuente in FUENTES_SEC {
         if !procesar(fuente, rutas, &ctx, aceptar_base).await? {
@@ -142,7 +144,7 @@ pub async fn actualizar(rutas: &Rutas, aceptar_base: bool) -> Result<()> {
 
 /// Extrae una sola fuente (sin validarla). Con tickers solo baja esos y no limpia la caché.
 pub async fn extraer(rutas: &Rutas, fuente: &str, tickers: &[String]) -> Result<()> {
-    let ctx = preparar(&rutas.ciks(), tickers).await?;
+    let ctx = preparar(&rutas.ciks(), &rutas.contacto, tickers).await?;
     let destino = rutas.enlaces(fuente);
     let n = ejecutar(fuente, &destino, rutas, &ctx, tickers.is_empty()).await?;
     println!("OK: {} ({n} {})", destino.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), unidad(fuente));
@@ -198,7 +200,7 @@ mod tests {
 
     #[test]
     fn evaluating_an_unknown_source_fails() {
-        let r = Rutas { dir: PathBuf::from("."), salida: PathBuf::from("x") };
+        let r = Rutas { dir: PathBuf::from("."), salida: PathBuf::from("x"), contacto: String::new() };
         assert!(evaluar(&r, "9z", false).unwrap_err().to_string().starts_with("fuente desconocida"));
     }
 }

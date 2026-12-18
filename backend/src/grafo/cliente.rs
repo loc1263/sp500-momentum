@@ -24,8 +24,6 @@ const REINTENTOS: i64 = 4;
 /// La SEC permite 10 pedidos por segundo.
 const ESPERA_ENTRE_PEDIDOS: Duration = Duration::from_millis(150);
 
-pub const USER_AGENT_ENV: &str = "SEC_USER_AGENT";
-
 // ---- JSON
 
 /// Escribe `v` como `json.dumps(ensure_ascii=False)` de Python: con `indent` espacios por nivel, o compacto (`,` y `:`) sin sangría.
@@ -357,17 +355,16 @@ pub fn limitar_fallos(fallos: usize, total: usize) -> Result<()> {
 }
 
 /// Resuelve CIK y datos de cada empresa. Con `claves` vacías toma todas las del catálogo que tienen alias.
-pub async fn preparar(ciks: &Path, claves: &[String]) -> Result<Contexto> {
-    let ua = std::env::var(USER_AGENT_ENV).unwrap_or_default();
+pub async fn preparar(ciks: &Path, ua: &str, claves: &[String]) -> Result<Contexto> {
     if ua.is_empty() {
-        bail!("Falta {USER_AGENT_ENV} (p. ej. \"Nombre correo@dominio\"): la SEC lo exige.");
+        bail!("Falta el contacto de la SEC (p. ej. \"Nombre correo@dominio\"): defínelo en SEC_USER_AGENT o en [panel.sec] user_agent de config.local.toml.");
     }
     let claves: Vec<String> = if claves.is_empty() {
         NODOS.iter().map(|n| n.0.to_string()).filter(|t| ALIAS.iter().any(|a| a.0 == t)).collect()
     } else {
         claves.iter().map(|c| c.to_uppercase()).collect()
     };
-    let sec = Sec::new(&ua)?;
+    let sec = Sec::new(ua)?;
     let por_ticker = sec.tickers().await?;
     let mut registro = match leer(ciks, json!({}))? {
         Value::Object(m) => m,
