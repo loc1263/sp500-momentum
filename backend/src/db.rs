@@ -120,7 +120,7 @@ pub fn open(path: &Path) -> Result<Connection> {
         std::fs::create_dir_all(dir)?;
     }
     let db = Connection::open(path)?;
-    db.busy_timeout(std::time::Duration::from_secs(10))?;
+    db.busy_timeout(std::time::Duration::from_secs(120))?;
     db.execute_batch(
         "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-65536; \
          PRAGMA mmap_size=1073741824; PRAGMA wal_autocheckpoint=20000;",

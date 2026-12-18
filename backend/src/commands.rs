@@ -64,6 +64,14 @@ fn open(path: &str, restore: bool) -> Result<Config> {
     Ok(cfg)
 }
 
+/// Dentro del pipeline el JSON y el historial los escribe el paso «export», una sola vez y sin pisarse entre pasos paralelos.
+fn export_standalone(cfg: &Config) -> Result<()> {
+    if std::env::var_os(pipeline::NO_EXPORT_ENV).is_none() {
+        report::export(cfg)?;
+    }
+    Ok(())
+}
+
 async fn new_yahoo(cfg: &Config) -> Result<rohoo::Client> {
     Ok(yahoo::new(&cfg.data.user_agent).await?)
 }
@@ -75,6 +83,7 @@ async fn run_actual(args: &[String]) -> Result<()> {
         value("top-n", "Cantidad de acciones (default: [actual] top_n del config)"),
         flag("large-cap", "Solo large-cap + mega-cap (config [universe] min_cap_billions)"),
         value("min-cap-billions", "Como --large-cap con otro umbral de capitalización (miles de millones de US$)"),
+        flag("sweep", "Corre todos los universos de [universe] sweep_min_cap_billions con una sola descarga de precios"),
     ];
     let Some(f) = parse("actual", "Top N actual del S&P 500", OPTS, args)? else { return Ok(()) };
     f.no_args()?;
@@ -83,8 +92,12 @@ async fn run_actual(args: &[String]) -> Result<()> {
     let months = f.get::<i64>("months")?.filter(|m| *m != 0).unwrap_or(cfg.actual.months);
     let top_n = f.get::<usize>("top-n")?.filter(|n| *n != 0).unwrap_or(cfg.actual.top_n as usize);
     let (cap, _) = market::explicit_min_cap(&cfg, f.flag("large-cap"), f.get::<f64>("min-cap-billions")?);
-    actual::run(&cfg, y, months, top_n, cap, !f.flag("no-cache")).await?;
-    report::export(&cfg)?;
+    if f.flag("sweep") {
+        actual::run_sweep(&cfg, y, months, top_n, &cfg.universe.sweep_min_cap_billions, !f.flag("no-cache")).await?;
+    } else {
+        actual::run(&cfg, y, months, top_n, cap, !f.flag("no-cache")).await?;
+    }
+    export_standalone(&cfg)?;
     Ok(())
 }
 
@@ -95,7 +108,7 @@ async fn run_etfq(args: &[String]) -> Result<()> {
     let cfg = start(&f.config())?;
     let y = new_yahoo(&cfg).await?;
     etfq::run(&cfg, y, etfq::Options { top_n: f.get::<usize>("top-n")?.unwrap_or(0) }).await?;
-    report::export(&cfg)?;
+    export_standalone(&cfg)?;
     Ok(())
 }
 
@@ -109,7 +122,7 @@ async fn run_quant(args: &[String]) -> Result<()> {
     let (title, headers, rows) = payload.summary();
     logx::out(&title);
     logx::table(&headers, &rows, 2);
-    report::export(&cfg)?;
+    export_standalone(&cfg)?;
     Ok(())
 }
 
@@ -248,7 +261,9 @@ fn run_pipeline(args: &[String]) -> Result<()> {
     const OPTS: &[Opt] = &[
         flag("no-cache", "Vuelve a descargar todo en lugar de actualizar"),
         flag("tests", "Corre los tests antes del pipeline"),
+        value("jobs", "Pasos que corren a la vez (default 4; 1 = uno tras otro). Cada paso mantiene su propio ritmo hacia Yahoo"),
         flag("skip-actual", "Omite el Top actual"),
+        flag("skip-etfq", "Omite los ETFs por gestora"),
         flag("skip-quant", "Omite el modelo por score (scores y Markowitz)"),
         flag("skip-evaluator", "Omite el evaluador de empresas"),
         flag("skip-visor", "Omite el visor de acciones grandes y ETFs"),
@@ -265,7 +280,9 @@ fn run_pipeline(args: &[String]) -> Result<()> {
         config: f.config(),
         no_cache: f.flag("no-cache"),
         tests: f.flag("tests"),
+        jobs: f.get::<usize>("jobs")?.unwrap_or(pipeline::DEFAULT_JOBS).max(1),
         skip_actual: f.flag("skip-actual"),
+        skip_etfq: f.flag("skip-etfq"),
         skip_quant: f.flag("skip-quant"),
         skip_evaluator: f.flag("skip-evaluator"),
         skip_visor: f.flag("skip-visor"),
@@ -274,7 +291,6 @@ fn run_pipeline(args: &[String]) -> Result<()> {
         skip_panel: f.flag("skip-panel"),
         skip_site: f.flag("skip-site"),
         skip_prune: f.flag("skip-prune"),
-        ..Default::default()
     };
     let me = std::env::current_exe()?.to_string_lossy().into_owned();
     match pipeline::run(&cfg, &o, &me) {

@@ -9,7 +9,7 @@ use anyhow::Result;
 
 fn tmp_of(path: &Path) -> PathBuf {
     let mut name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
-    name.push(".nuevo");
+    name.push(format!(".{}.nuevo", std::process::id()));
     path.with_file_name(name)
 }
 

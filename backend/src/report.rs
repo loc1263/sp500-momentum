@@ -215,10 +215,7 @@ pub fn export(cfg: &Config) -> Result<String> {
     history::save(cfg, &d)?;
     let rep = build(&d, cfg, dateutil::today())?;
     let path = Path::new(&cfg.output.report_json);
-    if let Some(dir) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-        std::fs::create_dir_all(dir)?;
-    }
-    std::fs::write(path, serde_json::to_string(&rep)?)?;
+    crate::jsonio::write_atomic(path, &serde_json::to_string(&rep)?)?;
     log::info!("JSON para el sitio guardado: {} ({} Top actual)", std::path::absolute(path).unwrap_or(path.to_path_buf()).display(), rep.actual.len());
     Ok(cfg.output.report_json.clone())
 }

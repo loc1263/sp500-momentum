@@ -23,8 +23,7 @@ backend y el rendimiento, [`backend/README.md`](backend/README.md).
    `top_n` y se mantienen N meses. El plazo sale de `[actual] months`.
 5. **Caché.** Todo se guarda en SQLite. Si se vuelve a correr el mismo día se reutiliza lo descargado;
    `--no-cache` fuerza una descarga nueva, pero no repite dentro de la misma corrida lo que ya bajó (p. ej. las
-   acciones en circulación), y `topwx pipeline` lo aplica solo al primer paso que descarga: los siguientes leen de
-   SQLite lo que ese paso acaba de guardar. Las acciones en circulación cambian por trimestre, así que se
+   acciones en circulación), y `topwx pipeline` lo pasa a los pasos que bajan precios (`actual` y `quant`). Las acciones en circulación cambian por trimestre, así que se
    reutilizan hasta `[data] shares_ttl_days` días (30 por defecto) aunque sean de otro día. Si es otro día, los
    precios se actualizan de forma incremental: solo se baja lo que falta desde la última descarga (tickers
    nuevos completos; un ticker que pagó dividendo o hizo split desde entonces se vuelve a bajar entero, porque su
@@ -86,7 +85,8 @@ son módulos, así que el sitio no abre con `file://`: use `npm run preview` o u
 cd backend
 topwx pipeline                           # todo: actualiza datos, Top actual, JSON y datos del sitio (luego npm run build en frontend/)
 topwx pipeline --tests          # corre antes los tests
-topwx pipeline --no-cache       # descarga todo de nuevo (solo el primer paso que descarga; los demás leen lo que acaba de guardar)
+topwx pipeline --no-cache       # vuelve a bajar los precios del Top actual y del modelo por score
+topwx pipeline --jobs N         # pasos a la vez (4 por defecto; 1 = uno tras otro)
 topwx pipeline --skip-actual    # omite el Top actual
 topwx pipeline --skip-etfq      # omite los ETFs por gestora
 topwx pipeline --skip-quant     # omite el modelo por score
@@ -98,7 +98,9 @@ topwx pipeline --skip-panel      # omite el Panel SP500
 topwx pipeline --skip-site      # no genera el sitio estático al final
 ```
 
-Cada paso corre en su propio proceso y, si uno falla, se corta. Al final imprime el tiempo de cada paso.
+Cada paso corre en su propio proceso y, si uno obligatorio falla, no se lanzan más (los que ya corren terminan). Al final imprime el tiempo de cada paso.
+
+Los pasos independientes corren a la vez (`--jobs`, 4 por defecto), cada uno con su propio ritmo hacia Yahoo (≈25 solicitudes por segundo); con 4 a la vez no hubo límites de Yahoo ni con `--no-cache`. Su salida se imprime entera al terminar cada paso. Dependencias: `desviacion` espera a `etfq` (lee su resultado), `evaluator` espera a `quant` (lee su OHLCV) y `export`, `site` y `prune` esperan a todos los demás. Un solo paso `actual --sweep` calcula los tres universos con una sola descarga de precios, y el historial y el JSON los escribe solo el paso `export`, para que los pasos paralelos no se pisen.
 Las excepciones son el evaluador de empresas, el visor y el canal de desviación estándar, que son pasos **opcionales**: si falla (por ejemplo por un límite de Yahoo) se avisa y el pipeline sigue, así el resto se exporta y se publica igual; el resumen lo marca como «FALLÓ (opcional, se siguió)» y el código de salida no cambia.
 
 ### Scripts sueltos

@@ -26,6 +26,9 @@ struct Logger {
 
 static LOGGER: OnceLock<Logger> = OnceLock::new();
 
+/// Los pasos en paralelo no escriben el espejo de la consola: lo escribe el pipeline, paso por paso y sin mezclar líneas.
+pub const NO_MIRROR_ENV: &str = "TOPWX_SIN_ESPEJO";
+
 fn stamp() -> String {
     Local::now().format("%Y-%m-%d %H:%M:%S").to_string()
 }
@@ -91,7 +94,7 @@ pub fn init(o: &Options) {
     let dir = Path::new(&o.dir);
     let logger = Logger {
         debug: Mutex::new(open_append(dir, &o.debug_file, o.keep_days)),
-        console: Mutex::new(open_append(dir, &o.console_file, o.keep_days)),
+        console: Mutex::new(if std::env::var_os(NO_MIRROR_ENV).is_some() { None } else { open_append(dir, &o.console_file, o.keep_days) }),
     };
     if LOGGER.set(logger).is_ok() {
         let _ = log::set_logger(LOGGER.get().expect("logger")).map(|()| log::set_max_level(LevelFilter::Debug));

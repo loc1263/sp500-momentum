@@ -184,7 +184,7 @@ pub fn save(cfg: &Config, d: &Connection) -> Result<()> {
     if let Some(dir) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir)?;
     }
-    std::fs::write(path, &out)?;
+    crate::jsonio::write_atomic(path, &out)?;
     log::info!("Historial guardado: {} ({} selecciones, {} suplentes, {} filas de ETFs)", path.display(), picks.len(), alts.len(), etf.len());
     Ok(())
 }

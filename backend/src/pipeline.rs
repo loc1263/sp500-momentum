@@ -1,25 +1,35 @@
-// Proceso completo: tests (opcional) -> Top actual de cada universo -> ETFs por gestora -> modelo por score -> evaluador -> visor -> canal
-// de desviación -> sectores -> Panel SP500 -> exportación -> datos del sitio -> limpieza de lo viejo.
+// Proceso completo: tests (opcional) -> ETFs por gestora -> visor -> modelo por score -> Panel SP500 -> Top actual de cada universo -> canal
+// de desviación -> evaluador -> sectores -> exportación -> datos del sitio -> limpieza de lo viejo.
 //
-// Cada paso es un comando (`topwx <comando>`) que se ejecuta en su propio proceso; si uno falla, el pipeline se corta, salvo los opcionales.
+// Cada paso es un comando (`topwx <comando>`) que se ejecuta en su propio proceso. Los pasos que no dependen entre sí corren a la vez (hasta
+// `jobs`); la exportación, el sitio y la limpieza esperan a todos los demás. Si un paso obligatorio falla, no se lanzan más y se espera a los
+// que ya corren; los opcionales fallan sin cortar el pipeline.
 // Plazo y universos del Top actual salen de config.toml ([actual] months, [universe] sweep_min_cap_billions).
 //
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-18
 
-use std::process::Command;
+use std::io::Read;
+use std::process::{Command, Stdio};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use crate::config::Config;
-use crate::{gojson, logx};
+use crate::logx;
 
 const SECTION_WIDTH: usize = 78;
+pub const DEFAULT_JOBS: usize = 4;
+/// Variable que los pasos leen para no escribir el JSON ni el historial: lo hace el paso «export».
+pub const NO_EXPORT_ENV: &str = "TOPWX_SIN_EXPORT";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Step {
+    pub id: &'static str,
     pub name: String,
     pub cmd: Vec<String>,
     pub optional: bool,
+    /// Pasos que deben terminar antes (por id).
+    pub after: Vec<&'static str>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -27,6 +37,7 @@ pub struct Options {
     pub config: String,
     pub no_cache: bool,
     pub tests: bool,
+    pub jobs: usize,
     pub skip_actual: bool,
     pub skip_quant: bool,
     pub skip_evaluator: bool,
@@ -49,127 +60,180 @@ pub fn minutes_seconds(d: Duration) -> String {
     }
 }
 
-fn universe_args(level: f64) -> Vec<String> {
-    if level == 0.0 {
-        vec![]
-    } else {
-        vec!["--min-cap-billions".into(), gojson::fixed(level)]
-    }
-}
-
-pub fn build_steps(cfg: &Config, o: &Options, me: &str) -> Vec<Step> {
-    let mut pending_no_cache = o.no_cache;
-    let mut cache = || if std::mem::take(&mut pending_no_cache) { vec!["--no-cache".to_string()] } else { vec![] };
+/// Los pasos van de más largo a más corto para que, con pocos hilos, los lentos arranquen primero.
+pub fn build_steps(_cfg: &Config, o: &Options, me: &str) -> Vec<Step> {
     let cmd = |name: &str, extra: Vec<String>| {
         let mut c = vec![me.to_string(), name.to_string(), "--config".to_string(), o.config.clone()];
         c.extend(extra);
         c
     };
-    let step = |name: &str, cmd: Vec<String>, optional: bool| Step { name: name.into(), cmd, optional };
-    let mut steps = vec![];
+    let nc = || if o.no_cache { vec!["--no-cache".to_string()] } else { vec![] };
+    let base: Vec<&'static str> = if o.tests { vec!["tests"] } else { vec![] };
+    let mut steps: Vec<Step> = vec![];
+    let add = |steps: &mut Vec<Step>, id: &'static str, name: &str, cmd: Vec<String>, optional: bool, deps: &[&'static str]| {
+        let mut after = base.clone();
+        after.extend(deps.iter().filter(|d| steps.iter().any(|s| s.id == **d)));
+        steps.push(Step { id, name: name.into(), cmd, optional, after });
+    };
     if o.tests {
-        steps.push(step("Tests", vec!["cargo".into(), "test".into()], false));
-    }
-    if !o.skip_actual {
-        for level in &cfg.universe.sweep_min_cap_billions {
-            let label = if *level == 0.0 { "índice completo".to_string() } else { format!("cap. >= US$ {} B", gojson::fixed(*level)) };
-            let mut extra = cache();
-            extra.extend(universe_args(*level));
-            steps.push(step(&format!("Top actual - {label}"), cmd("actual", extra), false));
-        }
+        steps.push(Step { id: "tests", name: "Tests".into(), cmd: vec!["cargo".into(), "test".into()], optional: false, after: vec![] });
     }
     if !o.skip_etfq {
-        steps.push(step("ETFs por gestora: momentum y calidad (TER y AUM)", cmd("etfq", vec![]), false));
-    }
-    if !o.skip_quant {
-        steps.push(step("Modelo por score: scores de momentum, salud y técnico, y Markowitz", cmd("quant", cache()), false));
-    }
-    if !o.skip_evaluator {
-        steps.push(step("Evaluador de empresas: análisis fundamental del S&P 500", cmd("evaluator", vec![]), true));
+        add(&mut steps, "etfq", "ETFs por gestora: momentum y calidad (TER y AUM)", cmd("etfq", vec![]), false, &[]);
     }
     if !o.skip_visor {
-        steps.push(step("Visor: rendimientos y riesgo de acciones grandes y ETFs", cmd("visor", vec![]), true));
+        add(&mut steps, "visor", "Visor: rendimientos y riesgo de acciones grandes y ETFs", cmd("visor", vec![]), true, &[]);
     }
-    if !o.skip_desviacion {
-        steps.push(step("Desviación estándar: canales del S&P 500, ETF e IPSA", cmd("desviacion", vec![]), true));
-    }
-    if !o.skip_sector {
-        steps.push(step("Sectores: señal de rotación y tendencia de los ETF sectoriales", cmd("sector", vec![]), true));
+    if !o.skip_quant {
+        add(&mut steps, "quant", "Modelo por score: scores de momentum, salud y técnico, y Markowitz", cmd("quant", nc()), false, &[]);
     }
     if !o.skip_panel {
-        steps.push(step("Panel SP500: precios, SEC, indicadores, carteras 13F y análisis", cmd("panel", vec![]), true));
+        add(&mut steps, "panel", "Panel SP500: precios, SEC, indicadores, carteras 13F y análisis", cmd("panel", vec![]), true, &[]);
     }
-    steps.push(step("Exportar JSON para el sitio", cmd("export", vec![]), false));
-    if !o.skip_site {
-        steps.push(step("Generar los datos del sitio (JSON para la app Vue)", cmd("site", vec![]), false));
+    if !o.skip_actual {
+        let mut extra = nc();
+        extra.push("--sweep".into());
+        add(&mut steps, "actual", "Top actual: índice completo y umbrales de capitalización", cmd("actual", extra), false, &[]);
     }
-    if !o.skip_prune {
-        steps.push(step("Limpieza de datos y reportes viejos", cmd("prune", vec![]), false));
+    if !o.skip_desviacion {
+        add(&mut steps, "desviacion", "Desviación estándar: canales del S&P 500, ETF e IPSA", cmd("desviacion", vec![]), true, &["etfq"]);
+    }
+    if !o.skip_evaluator {
+        add(&mut steps, "evaluator", "Evaluador de empresas: análisis fundamental del S&P 500", cmd("evaluator", vec![]), true, &["quant"]);
+    }
+    if !o.skip_sector {
+        add(&mut steps, "sector", "Sectores: señal de rotación y tendencia de los ETF sectoriales", cmd("sector", vec![]), true, &[]);
+    }
+    let all: Vec<&'static str> = steps.iter().map(|s| s.id).collect();
+    steps.push(Step { id: "export", name: "Exportar JSON para el sitio".into(), cmd: cmd("export", vec![]), optional: false, after: all });
+    let mut last = "export";
+    for (skip, id, name) in [(o.skip_site, "site", "Generar los datos del sitio (JSON para la app Vue)"), (o.skip_prune, "prune", "Limpieza de datos y reportes viejos")] {
+        if !skip {
+            steps.push(Step { id, name: name.into(), cmd: cmd(id, vec![]), optional: false, after: vec![last] });
+            last = id;
+        }
     }
     steps
 }
 
 struct Outcome {
-    name: String,
     code: i32,
     took: Duration,
-    optional: bool,
 }
 
-fn run_step(s: &Step) -> i32 {
-    match Command::new(&s.cmd[0]).args(&s.cmd[1..]).status() {
-        Ok(st) => st.code().unwrap_or(1),
-        Err(e) => {
-            eprintln!("{e}");
-            1
-        }
+/// Corre un paso. En paralelo captura su salida (stdout y stderr por el mismo canal) para imprimirla entera al terminar.
+fn run_step(s: &Step, capture: bool) -> (i32, String) {
+    let mut c = Command::new(&s.cmd[0]);
+    c.args(&s.cmd[1..]).env(NO_EXPORT_ENV, "1");
+    if !capture {
+        return match c.status() {
+            Ok(st) => (st.code().unwrap_or(1), String::new()),
+            Err(e) => {
+                eprintln!("{e}");
+                (1, String::new())
+            }
+        };
+    }
+    c.env(logx::NO_MIRROR_ENV, "1").stdin(Stdio::null());
+    let spawned = std::io::pipe().and_then(|(mut rd, wr)| {
+        c.stdout(wr.try_clone()?).stderr(wr);
+        let mut child = c.spawn()?;
+        drop(c);
+        let mut buf = Vec::new();
+        rd.read_to_end(&mut buf)?;
+        Ok((child.wait()?, buf))
+    });
+    match spawned {
+        Ok((st, buf)) => (st.code().unwrap_or(1), String::from_utf8_lossy(&buf).into_owned()),
+        Err(e) => (1, format!("{e}")),
     }
 }
 
-/// Corre los pasos en orden y escribe el resumen; devuelve el código de salida del pipeline.
+/// Corre los pasos respetando sus dependencias y escribe el resumen; devuelve el código de salida del pipeline.
 pub fn run(cfg: &Config, o: &Options, me: &str) -> i32 {
     let steps = build_steps(cfg, o, me);
-    logx::out(&format!("Pipeline: {} pasos\n", steps.len()));
+    let jobs = o.jobs.max(1);
+    let n = steps.len();
+    logx::out(&format!("Pipeline: {n} pasos, hasta {jobs} a la vez\n"));
     let start = Instant::now();
-    let mut results: Vec<Outcome> = vec![];
-    for (i, s) in steps.iter().enumerate() {
-        if i > 0 {
-            logx::out("");
+    let mut results: Vec<Option<Outcome>> = (0..n).map(|_| None).collect();
+    let mut launched = vec![false; n];
+    let (mut running, mut finished, mut aborted) = (0usize, 0usize, false);
+    let (tx, rx) = mpsc::channel::<(usize, i32, Duration, String)>();
+    loop {
+        if !aborted {
+            for i in 0..n {
+                if running >= jobs {
+                    break;
+                }
+                let ready = !launched[i] && steps[i].after.iter().all(|a| steps.iter().position(|s| s.id == *a).is_some_and(|j| results[j].is_some()));
+                if !ready {
+                    continue;
+                }
+                launched[i] = true;
+                running += 1;
+                if jobs == 1 {
+                    logx::out("");
+                    logx::banner(&format!("[{}/{n}] {}", finished + 1, steps[i].name), SECTION_WIDTH);
+                    logx::out("");
+                } else {
+                    logx::out(&format!("Inicia: {}", steps[i].name));
+                }
+                let (step, tx) = (steps[i].clone(), tx.clone());
+                std::thread::spawn(move || {
+                    let t0 = Instant::now();
+                    let (code, out) = run_step(&step, jobs > 1);
+                    let _ = tx.send((i, code, t0.elapsed(), out));
+                });
+            }
         }
-        logx::banner(&format!("[{}/{}] {}", i + 1, steps.len(), s.name), SECTION_WIDTH);
-        logx::out("");
-        let t0 = Instant::now();
-        let code = run_step(s);
-        results.push(Outcome { name: s.name.clone(), code, took: t0.elapsed(), optional: s.optional });
-        if code != 0 && s.optional {
-            eprintln!("\nFALLÓ el paso opcional «{}» (código {code}). El pipeline sigue sin él.", s.name);
-            continue;
-        }
-        if code != 0 {
-            eprintln!("\nFALLÓ el paso «{}» (código {code}). Se corta el pipeline.", s.name);
+        if running == 0 {
             break;
         }
+        let Ok((i, code, took, out)) = rx.recv() else { break };
+        running -= 1;
+        finished += 1;
+        if jobs > 1 {
+            logx::out("");
+            logx::banner(&format!("[{finished}/{n}] {} ({})", steps[i].name, minutes_seconds(took)), SECTION_WIDTH);
+            logx::out("");
+            for l in out.lines() {
+                logx::out(l);
+            }
+        }
+        if code != 0 {
+            if steps[i].optional {
+                eprintln!("\nFALLÓ el paso opcional «{}» (código {code}). El pipeline sigue sin él.", steps[i].name);
+            } else {
+                eprintln!("\nFALLÓ el paso «{}» (código {code}). No se lanzan más pasos.", steps[i].name);
+                aborted = true;
+            }
+        }
+        results[i] = Some(Outcome { code, took });
     }
 
     logx::out("");
     logx::banner("RESUMEN", SECTION_WIDTH);
     logx::out("");
     let mut failed = false;
-    let mut rows: Vec<Vec<String>> = results
+    let rows: Vec<Vec<String>> = steps
         .iter()
-        .map(|r| {
-            let state = match (r.code != 0, r.optional) {
-                (true, true) => "FALLÓ (opcional, se siguió)",
-                (true, false) => {
-                    failed = true;
-                    "FALLÓ"
-                }
-                _ => "OK",
-            };
-            vec![r.name.clone(), state.to_string(), format!("{:.0}", r.took.as_secs_f64())]
+        .zip(&results)
+        .map(|(s, r)| match r {
+            Some(r) => {
+                let state = match (r.code != 0, s.optional) {
+                    (true, true) => "FALLÓ (opcional, se siguió)",
+                    (true, false) => {
+                        failed = true;
+                        "FALLÓ"
+                    }
+                    _ => "OK",
+                };
+                vec![s.name.clone(), state.to_string(), format!("{:.0}", r.took.as_secs_f64())]
+            }
+            None => vec![s.name.clone(), "omitido".to_string(), "-".to_string()],
         })
         .collect();
-    rows.extend(steps[results.len()..].iter().map(|s| vec![s.name.clone(), "omitido".to_string(), "-".to_string()]));
     logx::table(&["Paso".to_string(), "Estado".to_string(), "Segundos".to_string()], &rows, 2);
     logx::out(&format!("Total: {}", minutes_seconds(start.elapsed())));
     i32::from(failed)
@@ -179,40 +243,55 @@ pub fn run(cfg: &Config, o: &Options, me: &str) -> i32 {
 mod tests {
     use super::*;
 
-    fn names(steps: &[Step]) -> Vec<&str> {
-        steps.iter().map(|s| s.name.as_str()).collect()
+    fn ids(steps: &[Step]) -> Vec<&str> {
+        steps.iter().map(|s| s.id).collect()
     }
 
-    fn cfg() -> Config {
-        let mut c = Config::default();
-        c.universe.sweep_min_cap_billions = vec![0.0, 200.0];
-        c
+    fn step<'a>(steps: &'a [Step], id: &str) -> &'a Step {
+        steps.iter().find(|s| s.id == id).expect("paso")
+    }
+
+    fn opts() -> Options {
+        Options { config: "c.toml".into(), jobs: 4, ..Default::default() }
     }
 
     #[test]
-    fn the_default_pipeline_runs_every_step_in_order() {
-        let o = Options { config: "c.toml".into(), ..Default::default() };
-        let steps = build_steps(&cfg(), &o, "topwx");
-        assert_eq!(steps.len(), 12);
-        assert_eq!(steps[0].name, "Top actual - índice completo");
-        assert_eq!(steps[1].name, "Top actual - cap. >= US$ 200 B");
-        assert_eq!(steps[1].cmd, ["topwx", "actual", "--config", "c.toml", "--min-cap-billions", "200"]);
-        assert_eq!(names(&steps)[2..5], ["ETFs por gestora: momentum y calidad (TER y AUM)", "Modelo por score: scores de momentum, salud y técnico, y Markowitz", "Evaluador de empresas: análisis fundamental del S&P 500"]);
+    fn the_default_pipeline_has_every_step_and_the_tail_waits_for_all() {
+        let steps = build_steps(&Config::default(), &opts(), "topwx");
+        assert_eq!(ids(&steps), ["etfq", "visor", "quant", "panel", "actual", "desviacion", "evaluator", "sector", "export", "site", "prune"]);
         assert_eq!(steps.iter().filter(|s| s.optional).count(), 5);
+        assert_eq!(step(&steps, "actual").cmd, ["topwx", "actual", "--config", "c.toml", "--sweep"]);
+        assert_eq!(step(&steps, "export").after.len(), 8);
+        assert_eq!((step(&steps, "site").after.clone(), step(&steps, "prune").after.clone()), (vec!["export"], vec!["site"]));
         assert_eq!(steps.last().unwrap().cmd, ["topwx", "prune", "--config", "c.toml"]);
     }
 
     #[test]
-    fn no_cache_goes_only_to_the_first_step_that_downloads_and_skips_remove_steps() {
-        let o = Options { config: "c.toml".into(), no_cache: true, skip_etfq: true, skip_visor: true, skip_desviacion: true, skip_sector: true, skip_panel: true, skip_evaluator: true, skip_site: true, skip_prune: true, ..Default::default() };
-        let steps = build_steps(&cfg(), &o, "topwx");
-        assert_eq!(steps[0].cmd, ["topwx", "actual", "--config", "c.toml", "--no-cache"]);
-        assert_eq!(steps[1].cmd, ["topwx", "actual", "--config", "c.toml", "--min-cap-billions", "200"]);
-        assert_eq!(steps[2].cmd, ["topwx", "quant", "--config", "c.toml"]);
-        assert_eq!(names(&steps)[3], "Exportar JSON para el sitio");
-        assert_eq!(steps.len(), 4);
-        let o = Options { config: "c.toml".into(), tests: true, skip_actual: true, ..Default::default() };
-        assert_eq!(build_steps(&cfg(), &o, "topwx")[0], Step { name: "Tests".into(), cmd: vec!["cargo".into(), "test".into()], optional: false });
+    fn steps_that_read_another_steps_data_wait_for_it() {
+        let steps = build_steps(&Config::default(), &opts(), "topwx");
+        assert_eq!(step(&steps, "desviacion").after, ["etfq"]);
+        assert_eq!(step(&steps, "evaluator").after, ["quant"]);
+        assert!(step(&steps, "etfq").after.is_empty() && step(&steps, "panel").after.is_empty() && step(&steps, "visor").after.is_empty());
+        let o = Options { skip_etfq: true, skip_quant: true, ..opts() };
+        let steps = build_steps(&Config::default(), &o, "topwx");
+        assert!(step(&steps, "desviacion").after.is_empty() && step(&steps, "evaluator").after.is_empty());
+    }
+
+    #[test]
+    fn no_cache_goes_to_the_steps_that_download_prices_and_skips_remove_steps() {
+        let o = Options { no_cache: true, skip_etfq: true, skip_visor: true, skip_desviacion: true, skip_sector: true, skip_panel: true, skip_evaluator: true, skip_site: true, skip_prune: true, ..opts() };
+        let steps = build_steps(&Config::default(), &o, "topwx");
+        assert_eq!(ids(&steps), ["quant", "actual", "export"]);
+        assert_eq!(step(&steps, "quant").cmd, ["topwx", "quant", "--config", "c.toml", "--no-cache"]);
+        assert_eq!(step(&steps, "actual").cmd, ["topwx", "actual", "--config", "c.toml", "--no-cache", "--sweep"]);
+    }
+
+    #[test]
+    fn tests_run_first_and_everything_waits_for_them() {
+        let o = Options { tests: true, skip_actual: true, ..opts() };
+        let steps = build_steps(&Config::default(), &o, "topwx");
+        assert_eq!(steps[0], Step { id: "tests", name: "Tests".into(), cmd: vec!["cargo".into(), "test".into()], optional: false, after: vec![] });
+        assert!(steps[1..].iter().filter(|s| !["site", "prune"].contains(&s.id)).all(|s| s.after.contains(&"tests")));
     }
 
     #[test]

@@ -137,7 +137,13 @@ pub async fn compute(dl: &Downloader, d: &mut Connection, cfg: &Config, months: 
     let end = dateutil::day(today + Duration::days(1));
     let tickers = current_tickers(d, &cfg.tickers.aliases, use_cache, s).await?;
     let prices = get_prices(dl, d, &tickers, &start, &end, use_cache, s).await?;
+    compute_on(dl, d, cfg, prices, months, top_n, min_cap_b, use_cache).await
+}
 
+/// Top de un universo sobre precios ya descargados.
+#[allow(clippy::too_many_arguments)]
+async fn compute_on(dl: &Downloader, d: &mut Connection, cfg: &Config, prices: Prices, months: i64, top_n: usize, min_cap_b: f64, use_cache: bool) -> Result<ActualResult> {
+    let s = &cfg.data;
     let mut known = std::collections::HashMap::new();
     let mut universe = None;
     if min_cap_b != 0.0 {
@@ -195,6 +201,25 @@ pub async fn run(cfg: &Config, y: rohoo::Client, months: i64, top_n: usize, min_
     let r = compute(&dl, &mut d, cfg, months, top_n, min_cap_b, use_cache).await?;
     let notes = save(&mut d, &r, dateutil::today())?;
     present(&r, &notes);
+    Ok(())
+}
+
+/// Un Top por cada umbral de capitalización con una sola descarga de precios (los universos comparten la ventana).
+pub async fn run_sweep(cfg: &Config, y: rohoo::Client, months: i64, top_n: usize, levels: &[f64], use_cache: bool) -> Result<()> {
+    let mut d = db::open(std::path::Path::new(&cfg.data.db_path))?;
+    let dl = Downloader { y, workers: cfg.data.shares_workers as usize };
+    let s = &cfg.data;
+    let today = dateutil::today();
+    let start = dateutil::day(today - Duration::days(months * 31 + 45));
+    let end = dateutil::day(today + Duration::days(1));
+    let tickers = current_tickers(&mut d, &cfg.tickers.aliases, use_cache, s).await?;
+    let prices = get_prices(&dl, &d, &tickers, &start, &end, use_cache, s).await?;
+    for (i, level) in levels.iter().enumerate() {
+        log::info!("Plazo: {months} meses | Top {top_n} | Universo: {}", market::label(*level));
+        let r = compute_on(&dl, &mut d, cfg, prices.clone(), months, top_n, *level, use_cache || i > 0).await?;
+        let notes = save(&mut d, &r, dateutil::today())?;
+        present(&r, &notes);
+    }
     Ok(())
 }
 

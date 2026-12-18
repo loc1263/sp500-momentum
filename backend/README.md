@@ -22,8 +22,8 @@ o sin compilar aparte: `cargo run --release -- pipeline`.
 
 | Comando | Opciones |
 |---|---|
-| `topwx pipeline` | `[--no-cache] [--tests] [--skip-...]` |
-| `topwx actual` | `[--months N] [--top-n N] [--large-cap] [--min-cap-billions N] [--no-cache]` |
+| `topwx pipeline` | `[--no-cache] [--tests] [--jobs N] [--skip-...]` |
+| `topwx actual` | `[--months N] [--top-n N] [--large-cap] [--min-cap-billions N] [--sweep] [--no-cache]` |
 | `topwx etfq` | `[--top-n N]` |
 | `topwx quant` | `[--no-cache]` |
 | `topwx evaluator` | |
