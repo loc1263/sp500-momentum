@@ -31,3 +31,6 @@ __pycache__/
 /backend/config.local.toml
 /frontend/public/visor/
 /frontend/public/tablas/
+
+# Backend Rust
+/backend-rs/target/
