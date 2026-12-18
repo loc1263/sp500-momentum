@@ -5,14 +5,14 @@
 
 use std::collections::HashMap;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::momentum::trend_metrics;
 use super::raw::Raw;
 use super::statements::Statement;
 use super::{isnan, ptr, NAN};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Level {
     Good,
@@ -44,28 +44,34 @@ pub fn lo(v: f64, good: f64, warn: f64) -> Level {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Metric {
     pub id: String,
     #[serde(rename = "v")]
     pub value: Option<f64>,
     #[serde(rename = "l")]
     pub level: Level,
+    #[serde(default)]
     #[serde(rename = "lb", skip_serializing_if = "String::is_empty")]
     pub label: String,
+    #[serde(default)]
     #[serde(rename = "t", skip_serializing_if = "String::is_empty")]
     pub text: String,
+    #[serde(default)]
     #[serde(rename = "n", skip_serializing_if = "String::is_empty")]
     pub note: String,
+    #[serde(default)]
     #[serde(rename = "s", skip_serializing_if = "Vec::is_empty")]
     pub series: Vec<Option<f64>>,
+    #[serde(default)]
     #[serde(rename = "lo", skip_serializing_if = "Option::is_none")]
     pub low: Option<f64>,
+    #[serde(default)]
     #[serde(rename = "hi", skip_serializing_if = "Option::is_none")]
     pub high: Option<f64>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PeerRow {
     pub id: String,
     pub mine: Option<f64>,
@@ -76,46 +82,56 @@ pub struct PeerRow {
     pub best: i64,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PeerTable {
     pub tickers: Vec<String>,
     pub names: Vec<String>,
     pub rows: Vec<PeerRow>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Category {
     pub id: String,
     pub verdict: Level,
+    #[serde(default)]
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub metrics: Vec<Metric>,
+    #[serde(default)]
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub years: Vec<String>,
+    #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub peers: Option<PeerTable>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Company {
     pub ticker: String,
     pub name: String,
     pub universe: String,
+    #[serde(default)]
     #[serde(skip_serializing_if = "String::is_empty")]
     pub sector: String,
+    #[serde(default)]
     #[serde(skip_serializing_if = "String::is_empty")]
     pub industry: String,
+    #[serde(default)]
     #[serde(skip_serializing_if = "String::is_empty")]
     pub currency: String,
+    #[serde(default)]
     #[serde(skip_serializing_if = "String::is_empty")]
     pub fin_currency: String,
+    #[serde(default)]
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub bank: bool,
     pub price: Option<f64>,
     pub market_cap: Option<f64>,
+    #[serde(default)]
     #[serde(skip_serializing_if = "String::is_empty")]
     pub as_of: String,
     pub verdict: Level,
     pub categories: Vec<Category>,
+    #[serde(default)]
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub statements: Vec<Statement>,
 

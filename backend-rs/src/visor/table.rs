@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::metrics::{Metrics, MONTHS, REL_YEARS, YEARS};
@@ -107,7 +107,7 @@ pub struct Ref {
     pub rets: BTreeMap<usize, Option<f64>>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct Section {
     pub id: String,
     pub label: String,

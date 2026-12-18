@@ -1,6 +1,6 @@
 [package]
 name = "topwx"
-version = "0.6.0"
+version = "0.7.0"
 edition = "2021"
 rust-version = "1.88"
 description = "Momentum y Scores: backend en Rust (datos del sitio estático)"
@@ -23,6 +23,7 @@ flate2 = "1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip"] }
 scraper = "0.23"
+zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 tempfile = "3"

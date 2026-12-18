@@ -9,7 +9,7 @@ use std::path::Path;
 use anyhow::Result;
 use chrono::{Datelike, Local, NaiveDate};
 use rusqlite::Connection;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::actual::{self, Changes};
@@ -17,7 +17,7 @@ use crate::config::Config;
 use crate::repo::{self, PickRow};
 use crate::{dateutil, db, history, market};
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct TrackPick {
     pub ticker: String,
     pub price: f64,
@@ -26,7 +26,7 @@ pub struct TrackPick {
     pub ret: f64,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct Tracking {
     pub as_of: String,
     pub until: String,
@@ -37,7 +37,7 @@ pub struct Tracking {
     pub ret: f64,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct ActualPick {
     pub rank: i64,
     pub ticker: String,
@@ -47,35 +47,39 @@ pub struct ActualPick {
     pub market_cap: Option<f64>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct Actual {
     pub min_cap_billions: Option<f64>,
     pub label: String,
     pub months: i64,
     pub as_of: String,
+    #[serde(default)]
     pub run_at: String,
     pub previous_as_of: Option<String>,
     pub changes: Option<Changes>,
     pub anchor: Option<String>,
+    #[serde(default)]
     pub next_rebalance: String,
     pub picks: Vec<ActualPick>,
     pub alternates: Vec<ActualPick>,
     pub tracking: Vec<Tracking>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct Settings {
     pub top_n: i64,
     pub months: i64,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct Report {
     pub generated_at: String,
     pub run_date: Option<String>,
     pub settings: Settings,
     pub actual: Vec<Actual>,
+    #[serde(default)]
     pub quant: Value,
+    #[serde(default)]
     pub etfq: Value,
 }
 

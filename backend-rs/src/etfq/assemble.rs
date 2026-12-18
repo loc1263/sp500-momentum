@@ -5,14 +5,14 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::quality::{score_quality, QualityInput, QualityParams};
 use super::{Fund, NO_CATEGORY};
 use crate::config;
 use crate::etf::Scores;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Settings {
     pub max_ter: f64,
     pub min_aum_millions: f64,
@@ -21,7 +21,7 @@ pub struct Settings {
     pub aum_weight: f64,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Issuer {
     pub name: String,
     pub funds: usize,
@@ -29,7 +29,7 @@ pub struct Issuer {
     pub scored: usize,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Row {
     pub rank: Option<usize>,
     pub ticker: String,
@@ -37,12 +37,16 @@ pub struct Row {
     pub issuer: String,
     pub category: String,
     pub group_size: usize,
+    #[serde(default)]
     pub momentum_rank: usize,
+    #[serde(default)]
     pub momentum_score: f64,
     pub returns: BTreeMap<String, f64>,
     pub ter: Option<f64>,
     pub aum: Option<f64>,
+    #[serde(default)]
     pub ter_pct: Option<f64>,
+    #[serde(default)]
     pub aum_pct: Option<f64>,
     pub quality: Option<f64>,
     pub momentum: Option<f64>,
@@ -51,9 +55,10 @@ pub struct Row {
     pub excluded: Vec<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Payload {
     pub as_of: String,
+    #[serde(default)]
     pub generated_at: String,
     pub horizons: Vec<i64>,
     pub risk_free: Option<String>,

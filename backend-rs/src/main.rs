@@ -1,6 +1,6 @@
 // Punto de entrada de topwx: `topwx <comando> [opciones]`.
 //
-// Comandos: actual, export y prune (el resto se suma por etapas).
+// Comandos: actual, etfq, quant, evaluator, visor, desviacion, sector, panel, export, site, prune y pipeline.
 //
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-18

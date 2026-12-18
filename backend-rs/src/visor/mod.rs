@@ -19,7 +19,7 @@ use std::sync::Mutex;
 use anyhow::Result;
 use chrono::{Datelike, Duration, Local};
 use rohoo::{as_string, parallel_map, Client, InfoOptions};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 pub use metrics::*;
@@ -34,7 +34,7 @@ pub const REF_TICKER: &str = "SPY";
 const HISTORY_YEARS: i64 = 6;
 pub const NO_CATEGORY: &str = "Sin categoría";
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct Payload {
     pub generated_at: String,
     pub date: String,

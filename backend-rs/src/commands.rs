@@ -8,9 +8,9 @@ use std::path::Path;
 use anyhow::{bail, Result};
 use topwx::cli::{self, flag, value, Flags, Opt, Parsed};
 use topwx::config::{self, Config};
-use topwx::{actual, cleanup, console, desviacion, errs, etfq, evaluator, history, logx, market, panel, quant, report, sector, visor, yahoo};
+use topwx::{actual, cleanup, console, desviacion, errs, etfq, evaluator, history, logx, market, panel, pipeline, quant, report, sector, site, visor, yahoo};
 
-pub const NAMES: &[&str] = &["actual", "etfq", "quant", "evaluator", "visor", "desviacion", "sector", "panel", "export", "prune"];
+pub const NAMES: &[&str] = &["actual", "etfq", "quant", "evaluator", "visor", "desviacion", "sector", "panel", "export", "site", "prune", "pipeline"];
 
 pub async fn run(name: &str, args: &[String]) -> Result<()> {
     match name {
@@ -23,6 +23,8 @@ pub async fn run(name: &str, args: &[String]) -> Result<()> {
         "sector" => run_sector(args).await,
         "panel" => run_panel(args).await,
         "export" => run_export(args),
+        "site" => run_site(args),
+        "pipeline" => run_pipeline(args),
         "prune" => run_prune(args),
         _ => bail!("comando desconocido: {name}\nUso: topwx {{{}}} [opciones]", NAMES.join("|")),
     }
@@ -38,6 +40,10 @@ fn parse(name: &str, description: &str, opts: &[Opt], args: &[String]) -> Result
 
 /// Carga la configuración, abre el log y restaura el historial si la base está vacía.
 fn start(path: &str) -> Result<Config> {
+    open(path, true)
+}
+
+fn open(path: &str, restore: bool) -> Result<Config> {
     let (cfg, existed) = config::load(Path::new(path))?;
     logx::init(&logx::Options {
         dir: cfg.output.log_dir.clone(),
@@ -51,7 +57,9 @@ fn start(path: &str) -> Result<Config> {
     } else {
         log::warn!("{}", errs::CFG_MISSING.msg(format!("No existe {path}, uso valores por defecto")));
     }
-    history::restore(&cfg)?;
+    if restore {
+        history::restore(&cfg)?;
+    }
     Ok(cfg)
 }
 
@@ -179,6 +187,74 @@ fn run_export(args: &[String]) -> Result<()> {
     f.no_args()?;
     report::export(&start(&f.config())?)?;
     Ok(())
+}
+
+fn run_site(args: &[String]) -> Result<()> {
+    const OPTS: &[Opt] = &[
+        value("visor", "JSON del Visor (default: [visor] output del config)"),
+        value("report", "JSON del reporte: Top actual, ETFs y About (default: [output] report_json del config)"),
+        value("evaluator", "JSON del evaluador (default: [evaluator] output del config)"),
+        value("desviacion", "Carpeta del canal de desviación estándar (default: [desviacion] output_dir del config)"),
+        value("sector", "JSON de Sectores (default: [sector] output del config)"),
+        value("panel", "Carpeta con los JSON del Panel SP500 (default: [panel] output_dir del config, subcarpeta web)"),
+        value("out", "App Vue (Vite) donde se escriben los datos (public/data y public) (default ../frontend)"),
+    ];
+    let Some(f) = parse("site", "Genera los datos del sitio (un JSON por página para la app Vue de frontend/) a partir de los JSON del backend", OPTS, args)? else { return Ok(()) };
+    f.no_args()?;
+    let cfg = open(&f.config(), false)?;
+    let or = |name: &str, default: String| Some(f.string(name)).filter(|s| !s.is_empty()).unwrap_or(default);
+    let paths = site::Paths {
+        visor: or("visor", cfg.visor.output.clone()),
+        report: or("report", cfg.output.report_json.clone()),
+        evaluator: or("evaluator", cfg.evaluator.output.clone()),
+        desviacion: or("desviacion", cfg.desviacion.output_dir.clone()),
+        sector: or("sector", cfg.sector.output.clone()),
+        panel: or("panel", Path::new(&cfg.panel.output_dir).join(panel::DIR_WEB).to_string_lossy().into_owned()),
+    };
+    let out = or("out", "../frontend".into());
+    let inputs = site::load_inputs(&paths)?;
+    let dir = site::build(&inputs, Path::new(&out))?;
+    log::info!("Datos del sitio generados: {} (para armar el HTML: npm run build en {out})", dir.display());
+    Ok(())
+}
+
+fn run_pipeline(args: &[String]) -> Result<()> {
+    const OPTS: &[Opt] = &[
+        flag("no-cache", "Vuelve a descargar todo en lugar de actualizar"),
+        flag("tests", "Corre los tests antes del pipeline"),
+        flag("skip-actual", "Omite el Top actual"),
+        flag("skip-quant", "Omite el modelo por score (scores y Markowitz)"),
+        flag("skip-evaluator", "Omite el evaluador de empresas"),
+        flag("skip-visor", "Omite el visor de acciones grandes y ETFs"),
+        flag("skip-desviacion", "Omite el canal de desviación estándar"),
+        flag("skip-sector", "Omite la página Sectores"),
+        flag("skip-panel", "Omite el Panel SP500"),
+        flag("skip-site", "Omite la generación de los datos del sitio"),
+        flag("skip-prune", "Omite la limpieza final de datos y reportes viejos"),
+    ];
+    let Some(f) = parse("pipeline", "Proceso completo: Top actual, ETFs, modelo por score, evaluador, visor, desviación, sectores, panel, exportación, sitio y limpieza", OPTS, args)? else { return Ok(()) };
+    f.no_args()?;
+    let cfg = open(&f.config(), false)?;
+    let o = pipeline::Options {
+        config: f.config(),
+        no_cache: f.flag("no-cache"),
+        tests: f.flag("tests"),
+        skip_actual: f.flag("skip-actual"),
+        skip_quant: f.flag("skip-quant"),
+        skip_evaluator: f.flag("skip-evaluator"),
+        skip_visor: f.flag("skip-visor"),
+        skip_desviacion: f.flag("skip-desviacion"),
+        skip_sector: f.flag("skip-sector"),
+        skip_panel: f.flag("skip-panel"),
+        skip_site: f.flag("skip-site"),
+        skip_prune: f.flag("skip-prune"),
+        ..Default::default()
+    };
+    let me = std::env::current_exe()?.to_string_lossy().into_owned();
+    match pipeline::run(&cfg, &o, &me) {
+        0 => Ok(()),
+        code => std::process::exit(code),
+    }
 }
 
 fn run_prune(args: &[String]) -> Result<()> {

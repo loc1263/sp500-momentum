@@ -21,7 +21,7 @@ use std::time::Duration;
 use anyhow::{bail, Result};
 use rohoo::Client;
 
-pub use analisis::{datos_dudosos, DIR_WEB};
+pub use analisis::{datos_dudosos, DIR_WEB, VERSION_CONTRATO};
 pub use empresas::{simbolo_valido, Empresa};
 
 use crate::config::{self, Config};
