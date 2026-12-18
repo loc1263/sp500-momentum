@@ -34,13 +34,23 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      # ubuntu-latest trae rustup; el crate exige Rust 1.88 o superior.
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal --no-self-update
+
+      - name: Caché de cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          python-version: "3.13"
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            backend/target
+          key: cargo-${{ hashFiles('backend/Cargo.lock') }}
+          restore-keys: cargo-
 
       - name: Tests
-        working-directory: tools/grafo
-        run: python -m unittest test_grafo
+        working-directory: backend
+        run: cargo test --release --locked grafo
 
       # Los textos de la SEC ya analizados: sin esta caché cada semana se bajarían de nuevo (~150 MB y varios minutos).
       - name: Restaurar la caché de la SEC
@@ -56,12 +66,13 @@ jobs:
 
       - name: Actualizar desde la SEC
         id: actualizar
-        working-directory: tools/grafo
+        working-directory: backend
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
         run: |
+          cargo build --release --locked
           set +e
-          python actualizar.py
+          ./target/release/topwx grafo
           echo "codigo=$?" >> "$GITHUB_OUTPUT"
 
       - name: Guardar la caché de la SEC

@@ -757,9 +757,6 @@ renumeran; todo aviso o error usa `CODIGO.Msg("texto")` o `CODIGO.Errorf(...)`, 
 
 ## Publicación (GitHub Actions y Pages)
 
-> **Pendiente.** `grafo.yml` todavía instala Python (`python actualizar.py`); hay que cambiarlo por `topwx grafo` antes de su próxima corrida.
-> `deploy.yml` ya usa Rust (`cargo test --release --locked`, `cargo build --release --locked`), sin linter: `cargo clippy -D warnings` falla hoy con 31 avisos.
-
 `.github/workflows/deploy.yml` corre en días hábiles después del cierre de EE. UU., a mano (`workflow_dispatch`) y en cada
 push a `main`:
 
