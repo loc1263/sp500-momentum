@@ -33,4 +33,4 @@ __pycache__/
 /frontend/public/tablas/
 
 # Backend Rust
-/backend-rs/target/
+/backend/target/

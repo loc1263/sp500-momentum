@@ -13,7 +13,7 @@ backend y el rendimiento, [`backend/README.md`](backend/README.md).
    La lista actual de Wikipedia se usa para verificar y para fechas posteriores al último cambio.
 2. **Alias de tickers.** Las tablas usan símbolos distintos tras un renombre (por ejemplo `BK` y `BNY`);
    `[tickers.aliases]` los unifica con el símbolo vigente en Yahoo.
-3. **Precios.** Se bajan con `gohoo` (precios ajustados, un ticker por request) para todos los tickers que estuvieron en el índice
+3. **Precios.** Se bajan con `rohoo` (precios ajustados, un ticker por request) para todos los tickers que estuvieron en el índice
    durante el histórico, en lotes de 100. Si Yahoo rechaza tickers por rate limit, se reintentan hasta 3 veces
    esperando 10, 20 y 40 s (`TOP-NET-006`); si siguen rechazados quedan sin datos y se informa como error
    (`TOP-NET-005`). Los tickers dados de baja (esperables) solo quedan en el log a nivel DEBUG y se anotan en
@@ -50,11 +50,11 @@ cuando no se filtra.
 ## Uso
 
 Los comandos del backend se corren desde `backend/` (las rutas del config son relativas a esa carpeta). Abajo `topwx` es
-`go run ./cmd/topwx` o el binario que deja `go build -o bin/topwx ./cmd/topwx`.
+`cargo run --release --` o el binario que deja `cargo build --release` (`target/release/topwx`).
 
 ### Generar y abrir el sitio
 
-El sitio tiene dos partes: Go deja los datos de cada página y una SPA de Vue 3 con Vite (`frontend/`) los baja y los pinta en el navegador.
+El sitio tiene dos partes: el backend deja los datos de cada página y una SPA de Vue 3 con Vite (`frontend/`) los baja y los pinta en el navegador.
 
 ```
 topwx pipeline                          # datos + JSON + datos del sitio en ../frontend (public/data y public)
@@ -67,7 +67,7 @@ npm run build                           # SPA estática en frontend/dist (npm ru
 npm test                                # tests de la lógica y los componentes (vitest + jsdom)
 ```
 
-`topwx site` (paquete `internal/site`) lee `output/report.json` (Top actual, ETFs, modelo por score y About), `output/evaluator.json`
+`topwx site` (módulo `src/site`) lee `output/report.json` (Top actual, ETFs, modelo por score y About), `output/evaluator.json`
 (Evaluador) y `output/visor.json` (Visor), que dejan `topwx pipeline`, `topwx export`, `topwx evaluator` y `topwx visor`, y escribe en la app
 Vue un JSON por página en `frontend/public/data/` (tablas ya formateadas, gráficos SVG y números es-AR) y, en `frontend/public/`, `empresas/<TICKER>.json`
 y `evaluador.xlsx`. Si falta un JSON, esa página dice qué comando correr y el resto se genera igual. Primero hay que haber corrido
@@ -76,7 +76,7 @@ ruta y a `404.html` para que abrir o recargar una dirección responda 200, sin s
 `SITE_BASE=/<repositorio> npm run build`. Requiere Node.js 22.12 o superior.
 
 Para no generar cientos de archivos, el evaluador no tiene una página por empresa: es una página y
-Go deja los datos ya formateados en archivos JSON chicos (`empresas/<TICKER>.json`) que el navegador pide solo cuando los necesita y que la vista de Vue (`EmpresaView`) pinta en el navegador. La
+El backend deja los datos ya formateados en archivos JSON chicos (`empresas/<TICKER>.json`) que el navegador pide solo cuando los necesita y que la vista de Vue (`EmpresaView`) pinta en el navegador. La
 empresa se elige con el hash de la dirección (`empresa.html#AAPL`). Los scripts
 son módulos, así que el sitio no abre con `file://`: use `npm run preview` o un servidor estático. Sin JavaScript, ninguna página muestra contenido.
 
@@ -109,7 +109,7 @@ topwx actual --months 6 --top-n 3    # otro plazo / otra cantidad
 topwx actual --min-cap-billions 200  # solo mega-cap
 topwx etfq                           # ETFs de iShares, Vanguard, SPDR, Invesco y Schwab: momentum y calidad
 topwx prune                            # borra la caché vencida y los precios fuera de la ventana
-go test ./...                                 # tests del backend
+cargo test                                    # tests del backend
 ```
 
 ### Top actual (`topwx actual`)
@@ -145,7 +145,7 @@ Correr el script dos veces con los mismos datos reemplaza el resultado en lugar 
 Análisis fundamental de cada acción del **S&P 500 actual** (~500 empresas), una foto de hoy. Es una
 sección aparte: **no usa ni modifica** los scores, el ranking, las tablas de precios ni `fundamentals` de los otros modelos. De ellos
 toma solo las listas de tickers (el S&P 500 actual de la base). Los datos salen de Yahoo Finance
-vía `gohoo` (`quoteSummary`, `fundamentals-timeseries` y el historial diario de 1 año: 3 requests por empresa, más uno del S&P 500; ~70 segundos en total) y no se guardan en SQLite:
+vía `rohoo` (`quoteSummary`, `fundamentals-timeseries` y el historial diario de 1 año: 3 requests por empresa, más uno del S&P 500; ~70 segundos en total) y no se guardan en SQLite:
 cada corrida los baja de nuevo y reemplaza el JSON.
 
 ```
@@ -154,7 +154,7 @@ topwx evaluator             # ~70 segundos
 
 El resultado es `[evaluator] output` (`output/evaluator.json`, ignorado por git como `report.json`), que la página
 carga solo al abrirse. Trae un diccionario de métricas (nombre, unidad y explicación, una sola vez) y, por empresa, las categorías con
-sus métricas, nivel (`good`, `warn`, `bad`, `info`, `na`) y veredicto. Los umbrales están en `internal/evaluator/analyze.go`.
+sus métricas, nivel (`good`, `warn`, `bad`, `info`, `na`) y veredicto. Los umbrales están en `src/evaluator/analyze.rs`.
 
 | Categoría | Métricas |
 |---|---|
@@ -170,24 +170,24 @@ sus métricas, nivel (`good`, `warn`, `bad`, `info`, `na`) y veredicto. Los umbr
   `quoteSummary` no cuadran con los estados financieros (en MSFT el FCF de `quoteSummary` era 3 mil millones contra 60 reales). Con esas series se
   calculan el EV (capitalización + deuda − caja; sin dato si las monedas difieren), EV/EBITDA, EV/FCF, deuda neta/EBITDA y ROIC
   (EBIT × (1 − tasa) ÷ capital invertido).
-- **Diagramas de flujos** (ficha de la empresa, `internal/evaluator/statements.go` y `internal/site/flows.go`, `sankey.go`): dos diagramas Sankey por ejercicio anual
+- **Diagramas de flujos** (ficha de la empresa, `src/evaluator/statements.rs` y `src/site/flows.rs`): dos diagramas Sankey por ejercicio anual
   (Yahoo trae hasta 4): *ingresos* (ingresos → costo de ventas y utilidad bruta → gastos operativos (SG&A, I+D) y utilidad operativa → antes de impuestos → impuestos y utilidad neta)
   y *caja* (utilidad neta, pago en acciones, depreciación y capital de trabajo → flujo operativo → CapEx y flujo libre → recompras, dividendos, pago de deuda y caja retenida).
-  Los datos son series anuales que se suman a la descarga compartida de `internal/company` (`Types`; subir `version` obliga a bajar de nuevo el caché). Las partidas que no se
+  Los datos son series anuales que se suman a la descarga compartida de `src/company.rs` (`Types`; subir `version` obliga a bajar de nuevo el caché). Las partidas que no se
   informan se derivan de las demás para que los flujos cuadren (impuestos = antes de impuestos − utilidad neta; capital de trabajo = flujo operativo − utilidad neta − pago en acciones − depreciación).
   Si el ejercicio tuvo pérdida, flujo libre negativo o la empresa no informa costo de ventas (bancos y aseguradoras), el diagrama no se dibuja y la ficha dice por qué. El SVG sale
-  de Go y se inserta tal cual; en pantallas angostas se desplaza de lado. No hay desglose de ingresos por línea de negocio: Yahoo no lo entrega.
+  del backend y se inserta tal cual; en pantallas angostas se desplaza de lado. No hay desglose de ingresos por línea de negocio: Yahoo no lo entrega.
 - **Umbrales de valoración**: EV/EBITDA barato bajo 10 y caro sobre 18; EV/FCF bajo 15 y sobre 30; PEG bajo 1 y sobre 2 (como el P/E: bajo 15 y sobre 30).
   Un resultado negativo es «Sin utilidad», «Sin caja libre» o «Sin crecimiento». Deuda neta/EBITDA: bajo 2× bien, sobre 3× alerta. ROIC: 15 % o más bien, bajo 10 % alerta.
   Payout: bajo 60 % bien, sobre 80 % alerta.
-- **Sólida y barata** (columna y filtros del listado, `internal/evaluator/screen.go`): *sólida* = Rentabilidad y Caja en «Bien» y solvencia en «Bien» (deuda neta/EBITDA hasta 2× o caja neta y, si hay dato, cobertura de intereses de 8× o más; no usa el veredicto de Deuda y liquidez porque deuda/patrimonio y la liquidez corriente se distorsionan en empresas que recompran acciones o en redes de pago);
+- **Sólida y barata** (columna y filtros del listado, `src/evaluator/screen.rs`): *sólida* = Rentabilidad y Caja en «Bien» y solvencia en «Bien» (deuda neta/EBITDA hasta 2× o caja neta y, si hay dato, cobertura de intereses de 8× o más; no usa el veredicto de Deuda y liquidez porque deuda/patrimonio y la liquidez corriente se distorsionan en empresas que recompran acciones o en redes de pago);
   *barata* = al menos dos de P/E, EV/EBITDA y EV/FCF con dato y ninguno en «Caro». No usa el veredicto de Valoración, que también promedia beta y
   potencial al precio objetivo. Se calcula en el sitio a partir de los niveles ya guardados, así que no cambia el JSON. Los bancos no califican como
   sólidos (sin EBITDA). Es un filtro para revisar, no una recomendación.
 - **Exportar Excel** (botón del listado, `evaluador.xlsx`): todas las empresas y todas las métricas, sin aplicar los filtros de la página. Cada valor lleva el color
   de su nivel (verde, amarillo, rojo; las informativas y sin dato quedan sin color) y los números van como números con su formato, para ordenarlos y filtrarlos.
-  Lo arma `internal/site/evaluator_xlsx.go` con `internal/xlsx` al generar el sitio, así que se actualiza solo con `topwx site` o el pipeline.
-- **Tendencia del precio** (`internal/evaluator/momentum.go`, en Valoración; sale del historial diario de 1 año): precio sobre su SMA 200 es «Bien» y bajo ella «Alerta».
+  Lo arma `src/site/evaluator.rs` con `src/xlsx.rs` al generar el sitio, así que se actualiza solo con `topwx site` o el pipeline.
+- **Tendencia del precio** (`src/evaluator/momentum.rs`, en Valoración; sale del historial diario de 1 año): precio sobre su SMA 200 es «Bien» y bajo ella «Alerta».
   Rendimiento de 3 y 6 meses: «Bien» si es positivo y no queda bajo el S&P 500 en el mismo plazo; «Atención» si cumple solo una de las dos cosas (sube menos que el
   índice, o cae menos que él); «Alerta» si cae y además rinde menos que el índice. Distancia al máximo de 52 semanas: hasta 10 % «Bien», hasta 15 % «Atención», más «Alerta».
   Estas métricas también cuentan en el veredicto de Valoración, y miden el precio y no si la empresa es barata: la columna «Sólida y barata» no las usa.
@@ -206,7 +206,7 @@ sus métricas, nivel (`good`, `warn`, `bad`, `info`, `na`) y veredicto. Los umbr
 
 Tabla de **rendimientos, riesgo y comparación contra SPY** de las acciones de EE. UU. con capitalización mayor a 100 B (mega cap desde
 200 B) y de los 300 ETFs de mayor AUM (más los de `[visor] tickers`), una foto de hoy. Es una sección aparte: arma su
-propio universo con el screener de Yahoo (`gohoo`) y no usa la base SQLite ni los otros modelos. Cada corrida baja de nuevo el
+propio universo con el screener de Yahoo (`rohoo`) y no usa la base SQLite ni los otros modelos. Cada corrida baja de nuevo el
 historial de 6 años (con dividendos) de cada instrumento y reemplaza el JSON (~450 instrumentos, ~50 segundos).
 
 ```
@@ -224,7 +224,7 @@ columnas, filas (`null` = sin dato) y cómo se formatea y se colorea cada column
 | `max_drawdown`, `dist_max52`, `vs_ma200` | mayor caída a 5 años; distancia al máximo de 252 ruedas; precio contra la media de 200 ruedas |
 | `rel_spy_1y`, `rel_spy_3y`, `ytd_vs_spy`, `vs_spy` | rendimiento menos el de SPY; `SUPERA` si el YTD supera al de SPY |
 | `dividend_yield` | dividendos de los últimos 365 días ÷ último cierre |
-| `verdes` | cantidad de celdas verdes de la fila (mismas reglas que el color de la tabla, definidas en `internal/visor/table.go`) |
+| `verdes` | cantidad de celdas verdes de la fila (mismas reglas que el color de la tabla, definidas en `src/visor/table.rs`) |
 
 - **Más de 50 años** (`veteranas`): acciones de EE. UU. con capitalización mayor a `[visor] veteran_cap_min_billions` (5 B) de empresas
   fundadas hace al menos `[visor] veteran_years` (50) años. Yahoo no tiene un campo de fundación: el año sale del resumen del negocio
@@ -259,10 +259,10 @@ aparte: arma su propio universo y baja `[desviacion] years` (11) años de precio
 topwx desviacion
 ```
 
-- **Universos** (`internal/desviacion/universo.go`): S&P 500 (tabla vigente de Wikipedia: símbolo, nombre y sector GICS; capitalización con
+- **Universos** (`src/desviacion/universo.rs`): S&P 500 (tabla vigente de Wikipedia: símbolo, nombre y sector GICS; capitalización con
   `Quotes`), ETF (los mismos de «ETFs por gestora»: se leen del último reporte de `topwx etfq` en SQLite, con su categoría, así que el paso debe
   correr después de etfq; sin ese reporte el universo falla con `TOP-DES-001`) e IPSA (`ipsa_lista.csv`, tickers `.SN`, precios en CLP).
-  La lista del IPSA se edita a mano y va incluida en el binario (`go:embed`); cambia cada enero. El ranking va por `z` y, en ETF, por `z_log`.
+  La lista del IPSA se edita a mano y va incluida en el binario (`include_str!`); cambia cada enero. El ranking va por `z` y, en ETF, por `z_log`.
 - **Salida** (`[desviacion] output_dir`, `output/desviacion/`, ignorada por git): por universo, `<id>/index.json` (tabla) y
   `<id>/series/<TICKER>.json` (precios semanales y coeficientes de ambas regresiones). `topwx site` los copia a `frontend/public/desviacion/` y
   `desviacion.js` baja la tabla al abrir la página y la serie al elegir un instrumento.
@@ -274,18 +274,18 @@ topwx desviacion
 
 Señal de rotación mensual y seguimiento de tendencia de los 11 ETF sectoriales SPDR (XLB, XLC, XLE, XLF, XLI, XLK, XLP, XLRE, XLU, XLV, XLY),
 con SPY de benchmark. Es una sección aparte: baja `[sector] years` (5) años de precios diarios en cada corrida, sin usar SQLite. Los tickers y
-nombres están en `internal/sector/sector.go`.
+nombres están en `src/sector.rs`.
 
 ```
 topwx sector
 ```
 
-- **Señal** (`internal/sector/senal.go`): del precio diario se toma el último de cada mes cerrado (el mes en curso se descarta) y se rankean los
+- **Señal** (`src/sector.rs`): del precio diario se toma el último de cada mes cerrado (el mes en curso se descarta) y se rankean los
   ETF por retorno de `[sector] lookback` (12) meses. La posición nueva son los `[sector] top` (4) mejores, con igual peso, al último cierre; la
   posición actual es la del cierre anterior. Si difieren, la señal es ROTAR. No hace falta simular el histórico porque la selección no depende
   de costos ni de capital. XLRE (desde 2015) y XLC (desde 2018) entran al ranking al cumplir los meses de la ventana. La próxima revisión es el
   primer día del mes siguiente, cuando el mes en curso ya está cerrado.
-- **Tendencia** (`internal/sector/tendencia.go`): retorno a 5 y 20 días hábiles, el mismo medido hace 5 y 20 días, si el precio está sobre su
+- **Tendencia** (`src/sector.rs`): retorno a 5 y 20 días hábiles, el mismo medido hace 5 y 20 días, si el precio está sobre su
   media de 50 días y si el retorno de 20 días sube, baja o se mantiene (umbral de 0,2 puntos) frente a hace 5 días. Los sectores con menos de 55
   sesiones quedan en `omitidos`.
 - **Salida** (`[sector] output`, `output/sector.json`, ignorada por git): tendencia, series de precios alineadas a un calendario común, SPY y
@@ -295,8 +295,8 @@ topwx sector
 
 ### Panel SP500 (`topwx panel`)
 
-Migración del proyecto «Panel de datos del S&P 500» (que estaba en Rust, Python y Astro) a Go y Vue. Descarga los precios de las empresas del
-índice (Yahoo, vía `gohoo`) y sus estados financieros (SEC EDGAR), calcula indicadores, screening de calidad y valor, riesgo y retorno, y
+Migración del proyecto «Panel de datos del S&P 500» (que estaba en Rust, Python y Astro) a un backend en Rust y una app en Vue. Descarga los precios de las empresas del
+índice (Yahoo, vía `rohoo`) y sus estados financieros (SEC EDGAR), calcula indicadores, screening de calidad y valor, riesgo y retorno, y
 trae las carteras de gestores conocidos (formularios 13F). No usa SQLite: cada etapa deja archivos CSV en `[panel] output_dir`
 (`output/panel/`, ignorada por git) y el análisis deja los JSON del sitio en `output/panel/web/`.
 
@@ -311,24 +311,24 @@ topwx panel --simbolos AAPL,MSFT,BRK.B        # modo parcial: los archivos lleva
   `SEC_USER_AGENT` (en GitHub, el secreto del mismo nombre, que también usa `grafo.yml`) o de `[panel.sec] user_agent` en
   `backend/config.local.toml`, que no se versiona; `config.toml` es público y no debe llevarlo. Sin contacto, `topwx panel` falla de entrada
   con `TOP-PAN-001`, antes de descargar nada. El contacto solo se envía a sec.gov.
-- **Etapas** (`internal/panel/`). `precios` y `sec` corren en paralelo (servidores distintos); `indicadores` necesita a ambas; `carteras` corre
+- **Etapas** (`src/panel/`). `precios` y `sec` corren en paralelo (servidores distintos); `indicadores` necesita a ambas; `carteras` corre
   después de la SEC (el límite de la SEC es por IP: 10 solicitudes por segundo, se usan 8); `analisis` cierra.
-  - `precios` (`precios.go`): `Close` sin ajustar, `AdjClose` (con dividendos) y splits de `[panel.prices] years` (5) años, más las referencias
+  - `precios` (`precios.rs`): `Close` sin ajustar, `AdjClose` (con dividendos) y splits de `[panel.prices] years` (5) años, más las referencias
     `^GSPC` (beta y correlación) y `^IRX` (tasa libre de riesgo del Sharpe). Un símbolo cuyo último precio es anterior al del resto se avisa.
     Archivos: `sp500_precios.csv`, `sp500_splits.csv`, `referencias.csv` y `sp500_empresas.csv` (con sector GICS).
-  - `sec` (`sec.go`, `companyfacts.go`, `fundamentales.go`): baja el `companyfacts` XBRL de cada empresa y arma `sec_fundamentales.csv` (una
+  - `sec` (`sec.rs`, `sec_http.rs`): baja el `companyfacts` XBRL de cada empresa y arma `sec_fundamentales.csv` (una
     fila por empresa y período Q, 6M, 9M o FY, una columna por métrica de `[[panel.fundamentals.metrics]]`; el primer concepto con dato gana)
     y `sec_acciones.csv` (los hechos de acciones en circulación que usa la valoración). Para cada período se usa el hecho presentado más
     recientemente (`Filed` máximo): las cifras son las últimas reexpresadas, no las originales.
-  - `indicadores` (`periodos.go`, `valoracion.go`, `estadisticas.go`): trimestres derivados de los acumulados (Q4 = FY − 9M; el TTM suma el año
+  - `indicadores` (`indicadores.rs`, `estadistica.rs`): trimestres derivados de los acumulados (Q4 = FY − 9M; el TTM suma el año
     fiscal previo), márgenes, retornos, apalancamiento y crecimiento (`sp500_indicadores.csv`), y la valoración actual (`sp500_valoracion.csv`).
     Un ratio queda vacío si el denominador es nulo o negativo, y los cambios interanuales si la base es ≤ 0. La deuda total suma la deuda de
     largo plazo, la porción corriente (sin contarla dos veces) y los arrendamientos financieros. Los símbolos con historia corta (p. ej. XOM, HONA,
     VYLR) no tienen año fiscal completo y quedan fuera.
-  - `carteras` (`carteras.go`, `xml13f.go`): 13F-HR originales de los gestores de `[[panel.portfolios.managers]]` (últimos `quarters`),
+  - `carteras` (`carteras.rs`): 13F-HR originales de los gestores de `[[panel.portfolios.managers]]` (últimos `quarters`),
     con las filas de sub-gestores sumadas por título. Algunos gestores informan el valor en miles de dólares: se detecta por el precio mediano
     implícito (`min_median_price`) y se corrige. Archivo: `carteras.csv`.
-  - `analisis` (`screening.go`, `riesgo.go`, `holdings.go`, `exportar.go`, `carteras_export.go`): calcula todo y escribe `web/` (ver abajo).
+  - `analisis` (`analisis.rs`): calcula todo y escribe `web/` (ver abajo).
 - **Capitalización.** Precio sin ajustar por dividendos × acciones, llevadas a la base actual con los splits posteriores a su informe. La fuente
   de las acciones queda en `SharesCheck`: `ok` (la portada la respalda el balance o el promedio diluido), `sin_verificar`, `inconsistente`
   (sin capitalización), `promedio_diluido` (sin portada, con P/S verosímil entre `ps_min` y `ps_max`) y `sin_acciones`. Algunas empresas con varias
@@ -342,9 +342,9 @@ topwx panel --simbolos AAPL,MSFT,BRK.B        # modo parcial: los archivos lleva
   nombres cortados a ~30 caracteres); los casos conocidos se corrigen en `[panel.holdings] alias`. Los cambios (nueva, aumentada, reducida, igual,
   vendida) comparan acciones con el trimestre anterior, ajustadas por los splits. El consenso solo cuenta gestores cuyo último 13F no es más
   antiguo que `max_age_days` respecto del más reciente.
-- **Salida del análisis** (`output/panel/web/`): `meta.json` (con `version`: un cambio incompatible exige subirla en `exportar.go` y en `site`),
+- **Salida del análisis** (`output/panel/web/`): `meta.json` (con `version`: un cambio incompatible exige subirla en `analisis.rs` (`VERSION_CONTRATO`) y en `site`),
   `empresas.json`, `mercado.json`, `fichas/<SIMBOLO>.json`, `carteras.json` y `carteras/<CIK>.json`. Los datos ausentes salen como `null`,
-  nunca como NaN. `topwx site` los lee (`internal/site/panel_page.go`), calcula las medianas por sector, los comparables y los gestores de cada
+  nunca como NaN. `topwx site` los lee (`src/site/panel.rs`), calcula las medianas por sector, los comparables y los gestores de cada
   empresa y escribe `frontend/public/panel/` (una ficha por empresa y un archivo por gestor, que la vista pide solo cuando los necesita).
 - **Cobertura mínima.** Si fallan más de `[panel] max_failed` símbolos en `precios` o `sec`, no se guarda la etapa y se conserva el archivo anterior
   (`TOP-PAN-003`). Todos los archivos se escriben a un archivo parcial que se renombra al terminar: una corrida interrumpida no deja datos truncados.
@@ -459,7 +459,7 @@ con huecos o de tipo efectivo no entra (se cuenta en la web). Un aviso `TOP-GES-
 
 Los valores de la columna «Por defecto» son los que se usan si la clave no está en el archivo; el `config.toml`
 incluido puede traer otros. Las secciones `[sector]` y `[panel.*]` (Panel SP500: precios, SEC, fundamentales, indicadores, screening, riesgo, carteras)
-se documentan en sus apartados; los valores por defecto del panel, con la lista de métricas XBRL y de gestores, están en `internal/config/panel.toml`.
+se documentan en sus apartados; los valores por defecto del panel, con la lista de métricas XBRL y de gestores, están en `src/config/panel.toml`.
 Un `backend/config.local.toml` (ignorado por git) se superpone a `config.toml` clave por clave.
 
 | Sección | Clave | Por defecto | Descripción |
@@ -509,16 +509,13 @@ Un `backend/config.local.toml` (ignorado por git) se superpone a `config.toml` c
 
 ### Reportes
 
-El backend en Go no genera reportes HTML: los resultados se ven en el sitio (`topwx site`) y por consola.
+El backend no genera reportes HTML: los resultados se ven en el sitio (`topwx site`) y por consola.
 
 ### Consola
 
-El log y la salida de terminal vienen de la librería `gologx` (`github.com/loc1263/gologx`, versión fijada en `go.mod`; sus reglas
-están en su [README](https://github.com/loc1263/gologx)). Su paquete `gologx/ui` es el único que importa [pterm](https://github.com/pterm/pterm):
-estilos (`ui.Style`, `ui.Paint`), títulos (`ui.Section`), tablas (`ui.Table`) y ajuste de texto con sangría (`ui.Wrap`). El código
-del proyecto (`console`, `pipeline`) no escribe secuencias ANSI: pide el formato a gologx. Lo propio de topwx es `internal/console`
-(resumen del Top actual y de las etapas del Panel) y `config.Output.LogOptions` (archivos, días, patrón de códigos `TOP-XXX-NNN` y
-catálogo de `internal/errs`). Sin terminal (archivo, pipe) o con `NO_COLOR` la salida es texto plano.
+El log y la salida de terminal son propios (`src/logx.rs`): escriben a la consola y a dos archivos de `[output] log_dir` (el detalle y
+el espejo de lo que se ve en la terminal), y `src/console.rs` arma el resumen del Top actual y de las etapas del Panel. Los avisos y
+errores llevan el código `TOP-XXX-NNN` del catálogo de `src/errs.rs`. La salida de la terminal es texto plano.
 
 Las tablas de selecciones tienen una fila por rebalanceo: `Fecha`, los tickers `#1`..`#N` con su retorno,
 `Cap. aprox. (US$ B)` (informativa), `Capital (US$)` (valor al entrar a esa fila) y `Gan/Pérd` (acumulado
@@ -670,11 +667,11 @@ Para buscar en el log: `grep TOP-BKT backend/log/topwx.log`.
 ## Estructura y desarrollo
 
 ```
-backend/           # Go: Top actual, ranking de ETFs, modelo por score, evaluador de empresas, visor, datos del sitio y base SQLite
+backend/           # Rust: Top actual, ranking de ETFs, modelo por score, evaluador de empresas, visor, datos del sitio y base SQLite
   config.toml         # configuración
   history/            # datos que se versionan en git: el historial
-  cmd/topwx/           # línea de comandos: actual, etfq, quant, evaluator, visor, desviacion, sector, panel, export, site, prune y pipeline
-  internal/           # la lógica, un paquete por responsabilidad (internal/site genera los datos del sitio)
+  src/                 # línea de comandos (main.rs, commands.rs) y la lógica, un módulo por responsabilidad (src/site genera los datos del sitio)
+  testdata/            # valores de referencia calculados con herramientas externas
   output/             # JSON de datos que lee topwx site (report.json, evaluator.json, visor.json, sector.json); se crea solo
 frontend/             # app Vue (Vite) del sitio; public/data y el resto de public/ los genera topwx site (no se versionan)
 ```
@@ -692,28 +689,27 @@ frontend/             # app Vue (Vite) del sitio; public/data y el resto de publ
 | `topwx pipeline` | Pipeline completo: Top actual de cada universo + ETFs + modelo por score + evaluador + visor + desviación estándar + sectores + panel SP500 + JSON + datos del sitio + limpieza |
 | `topwx prune` | Limpieza de lo viejo: caché vencida y precios fuera de la ventana (el pipeline la corre al final) |
 | `topwx site` | Genera los datos del sitio en `frontend/` (app Vue; `npm run build` arma la SPA) |
+| `topwx grafo` | Grafo de empresas tecnológicas: descarga de la SEC (10-K, 13F y 8-K), validación de calidad por fuente y `frontend/public/grafo/grafo.json` (no forma parte del pipeline) |
 | `topwx export` | Escribe el JSON en `output/report.json` (lo hacen solos los comandos al terminar) |
 | `backend/data/`, `backend/log/` | Base SQLite y logs; se crean solos |
 
-El detalle de los paquetes de `backend/internal/` (config, db, repo, yahoo, market, engine, actual, etf, etfq, quant,
+El detalle de los módulos de `backend/src/` (config, db, repo, yahoo, market, engine, actual, etf, etfq, quant,
 report, cleanup, pipeline...) está en [`backend/README.md`](backend/README.md).
 
-**Sitio: datos (`backend/internal/site/`)**
+**Sitio: datos (`backend/src/site/`)**
 
 | Archivo | Responsabilidad |
 |---|---|
-| `site.go`, `build.go` | Paquete; `build.go` lee los JSON (`LoadInputs`), arma los datos de cada página y los escribe en `frontend/` (`Build`); si falta un JSON, la página lo avisa |
-| `shell.go` | Cáscara común: encabezado, pestañas en nueve grupos (Momentum, ETFs, Acciones por score, Análisis fundamental, Visor, Sectores, Panel SP500, Desviación estándar y Grafo), Home / About / tema, subtítulo y pie (fecha de generación y aviso de que no es una recomendación de inversión) |
-| `actual_page.go` | Top actual (Home): un bloque por universo con selector, cambios, suplentes y seguimiento |
-| `etfq_page.go`, `quant_page.go` | ETFs por gestora y modelo por score (cómo se calcula, Markowitz y ranking) |
-| `evaluator_page.go`, `evaluator_xlsx.go`, `evalfmt.go` | Evaluador: listado, ficha de cada empresa (`empresas/<TICKER>.json`) y exportación a Excel |
-| `desviacion_page.go` | Desviación estándar: copia `output/desviacion/` a `public/desviacion/` y arma el selector de universos |
-| `panel_page.go` | Panel SP500: lee `output/panel/web/`, arma el cuerpo de cada página, la ficha de cada empresa (con medianas del sector, comparables y gestores) y la cartera de cada gestor en `public/panel/` |
-| `sector_page.go` | Sectores: pasa `output/sector.json` como cuerpo de la página |
-| `table_data.go` | Filas de las tablas grandes: las saca del JSON de la página y las escribe en `public/tablas/<nombre>.json` (claves cortas que lee `table.js`) |
-| `visor_page.go`, `visor_format.go` | Visor: la página lleva solo pestañas y encabezados; cada sección va a `public/visor/<sección>.json` con las celdas ya formateadas y los valores crudos para filtrar, ordenar y descargar CSV |
-| `about_page.go` | About: qué se muestra, conceptos, fuentes y límites |
-| `format.go`, `table.go` | Formato es-AR (porcentajes, dinero, miles) y piezas comunes de las tablas (encabezados, filas, celdas, clases de color) |
+| `mod.rs` | Lee los JSON (`load_inputs`), arma los datos de cada página y los escribe en `frontend/` (`build`); si falta un JSON, la página lo avisa. Escribe los JSON como Go: números `1` y no `1.0` |
+| `shell.rs` | Cáscara común: encabezado, pestañas en nueve grupos (Momentum, ETFs, Acciones por score, Análisis fundamental, Visor, Sectores, Panel SP500, Desviación estándar y Grafo), Home / About / tema, subtítulo y pie (fecha de generación y aviso de que no es una recomendación de inversión) |
+| `actual.rs` | Top actual (Home): un bloque por universo con selector, cambios, suplentes y seguimiento |
+| `etfq.rs`, `quant.rs` | ETFs por gestora y modelo por score (cómo se calcula, Markowitz y ranking) |
+| `evaluator.rs`, `flows.rs`, `src/xlsx.rs` | Evaluador: listado, ficha de cada empresa (`empresas/<TICKER>.json`), diagramas de flujos (Sankey en SVG) y exportación a Excel |
+| `pages.rs` | About, Sectores (pasa `output/sector.json` como cuerpo) y Desviación estándar (copia `output/desviacion/` a `public/desviacion/` y arma el selector de universos) |
+| `panel.rs` | Panel SP500: lee `output/panel/web/`, arma el cuerpo de cada página, la ficha de cada empresa (con medianas del sector, comparables y gestores) y la cartera de cada gestor en `public/panel/` |
+| `table.rs` | Piezas comunes de las tablas (encabezados, filas, celdas) y las filas de las tablas grandes, que van a `public/tablas/<nombre>.json` (claves cortas que lee `table.js`) |
+| `visor.rs` | Visor: la página lleva solo pestañas y encabezados; cada sección va a `public/visor/<sección>.json` con las celdas ya formateadas y los valores crudos para filtrar, ordenar y descargar CSV |
+| `fmt.rs` | Formato es-AR (porcentajes, dinero, miles) |
 
 **Sitio: presentación (`frontend/`, Vue + Vite)**
 
@@ -733,9 +729,9 @@ report, cleanup, pipeline...) está en [`backend/README.md`](backend/README.md).
 | `src/lib/table.js` | Lógica pura de las tablas: filtros, búsqueda, orden y paginación. Las tablas grandes (Modelo por score, ETFs por gestora y Evaluador) bajan sus filas de `tablas/<nombre>.json` y pintan solo la página actual; las chicas (Top actual) llevan las filas en `data/<página>.json` |
 | `src/lib/visor.js` | Visor (con `VisorView.vue`): baja `visor/<sección>.json` al abrir cada pestaña, filtra, ordena y pinta solo las 12 filas de la página actual |
 | `src/lib/empresa.js`, `fetch-json.js` | Clave de la ficha según el hash y descarga de JSON con caché (la ficha incluye los diagramas de flujos) |
-| `tools/grafo/` | Datos del grafo (Python, solo biblioteca estándar): `catalogo.py` (empresas y enlaces curados), `sec.py` (cliente de la SEC con reintentos), `extraer_10k/13f/8k.py`, `calidad.py` (validación), `grafo_tech.py` (escribe `frontend/public/grafo/grafo.json`), `actualizar.py` (pipeline) y `test_grafo.py` (`python -m unittest test_grafo`). Lo corre cada lunes `.github/workflows/grafo.yml`, que necesita el secret `SEC_USER_AGENT` |
+| `tools/grafo/` | Datos del grafo: `ciks.json` (CIK de cada empresa), `enlaces_10k/13f/8k.json` (candidatos de cada fuente), `metricas_base_*.json` (referencia de calidad) y las cachés de descargas (`cache_*`, ignoradas por git). El código está en `backend/src/grafo/` (`catalogo.rs`: empresas y enlaces curados; `cliente.rs`: cliente de la SEC con reintentos; `diez_k.rs`, `trece_f.rs`, `ocho_k.rs`: extractores; `calidad.rs`: validación; `union.rs`: escribe `frontend/public/grafo/grafo.json`) y se corre con `topwx grafo`; necesita `SEC_USER_AGENT` |
 | `src/lib/grafo.js` | Grafo de empresas tecnológicas (con `GrafoView.vue`): dibuja `public/grafo/grafo.json` en un canvas (grafo, burbujas y burbujas 3D) con filtros y evidencia |
-| `src/lib/hint-pop.js`, `bunny.js`, `links.js` | Globo de ayuda táctil, conejito del pie y navegación SPA con los enlaces que arma Go |
+| `src/lib/hint-pop.js`, `bunny.js`, `links.js` | Globo de ayuda táctil, conejito del pie y navegación SPA con los enlaces que arma el backend |
 | `src/styles/site.css` | Estilos, temas y reglas para móvil (≤ 640 px) |
 | `src/**/*.test.js` | Tests de la lógica y los componentes (vitest + jsdom + @vue/test-utils) |
 
@@ -743,23 +739,26 @@ report, cleanup, pipeline...) está en [`backend/README.md`](backend/README.md).
 
 El sitio está pensado para PC y smartphones: en móvil las pestañas se acomodan en varias filas, las tablas se desplazan de lado con la primera columna fija, los campos y botones tienen tamaño táctil y las ayudas (`?`) se abren con un toque.
 
-Los tests de Go están junto al código (`visor_test.go`, `pages_test.go`) y generan los datos con JSON de ejemplo.
+Los tests del backend están junto al código (`#[cfg(test)]` en cada módulo) y generan los datos con JSON de ejemplo.
 
-**Agregar algo nuevo.** Un comando: una fila en `commands` (`backend/cmd/topwx/main.go`) y su `runX` en `commands.go`. Una página del sitio: un `<nombre>_page.go` que arma los datos, una plantilla en `templates/`, su paso en `build.go` y, si lleva pestaña, una entrada en `tabs` (`shell.go`); las tablas reutilizan `table.go`, `partials.html` y `static/table.js`.
+**Agregar algo nuevo.** Un comando: su nombre en `NAMES` y su `run_x` en `backend/src/commands.rs`. Una página del sitio: un módulo en `src/site/` que arma los datos, su paso en `build` (`mod.rs`) y, si lleva pestaña, una entrada en `TABS` (`shell.rs`); las tablas reutilizan `table.rs` y `static/table.js`.
 
 **Tests.** Backend: un archivo de tests por paquete; no usan red (Yahoo se simula con un servidor local) y los datos son
 sintéticos. Los indicadores técnicos, Ledoit-Wolf y Markowitz se comparan contra valores de referencia calculados con herramientas externas.
 
 ```
-cd backend && go test ./...
+cd backend && cargo test
 cd frontend && npm test        # vitest + jsdom: chart.js y site.js
 ```
 
-**Mantenimiento de los códigos de error.** El catálogo está en `backend/internal/errs`. Los IDs no se reutilizan ni se
+**Mantenimiento de los códigos de error.** El catálogo está en `backend/src/errs.rs`. Los IDs no se reutilizan ni se
 renumeran; todo aviso o error usa `CODIGO.Msg("texto")` o `CODIGO.Errorf(...)`, y cada código nuevo se documenta en la tabla de arriba.
 
 
 ## Publicación (GitHub Actions y Pages)
+
+> **Pendiente.** Los workflows `deploy.yml` y `grafo.yml` todavía instalan Go y Python (`go test`, `go build`, `python actualizar.py`). Hay que
+> cambiarlos por Rust (`cargo test`, `cargo build --release`, `topwx grafo`) antes de la próxima publicación; hasta entonces no funcionan con este backend.
 
 `.github/workflows/deploy.yml` corre en días hábiles después del cierre de EE. UU., a mano (`workflow_dispatch`) y en cada
 push a `main`:
