@@ -8,13 +8,15 @@ use std::path::Path;
 use anyhow::{bail, Result};
 use topwx::cli::{self, flag, value, Flags, Opt, Parsed};
 use topwx::config::{self, Config};
-use topwx::{actual, cleanup, errs, history, logx, market, report, yahoo};
+use topwx::{actual, cleanup, errs, etfq, history, logx, market, quant, report, yahoo};
 
-pub const NAMES: &[&str] = &["actual", "export", "prune"];
+pub const NAMES: &[&str] = &["actual", "etfq", "quant", "export", "prune"];
 
 pub async fn run(name: &str, args: &[String]) -> Result<()> {
     match name {
         "actual" => run_actual(args).await,
+        "etfq" => run_etfq(args).await,
+        "quant" => run_quant(args).await,
         "export" => run_export(args),
         "prune" => run_prune(args),
         _ => bail!("comando desconocido: {name}\nUso: topwx {{{}}} [opciones]", NAMES.join("|")),
@@ -68,6 +70,31 @@ async fn run_actual(args: &[String]) -> Result<()> {
     let top_n = f.get::<usize>("top-n")?.filter(|n| *n != 0).unwrap_or(cfg.actual.top_n as usize);
     let (cap, _) = market::explicit_min_cap(&cfg, f.flag("large-cap"), f.get::<f64>("min-cap-billions")?);
     actual::run(&cfg, y, months, top_n, cap, !f.flag("no-cache")).await?;
+    report::export(&cfg)?;
+    Ok(())
+}
+
+async fn run_etfq(args: &[String]) -> Result<()> {
+    const OPTS: &[Opt] = &[value("top-n", "Cuántos ETFs mostrar en la consola (default: [etfq] top_n del config)")];
+    let Some(f) = parse("etfq", "ETFs de iShares, Vanguard, SPDR, Invesco y Schwab: momentum y calidad (TER y AUM)", OPTS, args)? else { return Ok(()) };
+    f.no_args()?;
+    let cfg = start(&f.config())?;
+    let y = new_yahoo(&cfg).await?;
+    etfq::run(&cfg, y, etfq::Options { top_n: f.get::<usize>("top-n")?.unwrap_or(0) }).await?;
+    report::export(&cfg)?;
+    Ok(())
+}
+
+async fn run_quant(args: &[String]) -> Result<()> {
+    const OPTS: &[Opt] = &[flag("no-cache", "Vuelve a descargar precios, OHLCV y datos financieros en lugar de reutilizarlos")];
+    let Some(f) = parse("quant", "Scores de momentum, salud financiera y técnico del S&P 500 y Markowitz del top", OPTS, args)? else { return Ok(()) };
+    f.no_args()?;
+    let cfg = start(&f.config())?;
+    let y = new_yahoo(&cfg).await?;
+    let payload = quant::run(&cfg, y, !f.flag("no-cache")).await?;
+    let (title, headers, rows) = payload.summary();
+    logx::out(&title);
+    logx::table(&headers, &rows, 2);
     report::export(&cfg)?;
     Ok(())
 }

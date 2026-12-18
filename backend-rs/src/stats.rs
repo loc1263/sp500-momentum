@@ -61,8 +61,26 @@ pub fn sum(xs: &[f64]) -> f64 {
     xs.iter().sum()
 }
 
+/// Mínimo con la semántica de `math.Min` de Go: si alguno es NaN, el resultado es NaN.
+pub fn gmin(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else {
+        a.min(b)
+    }
+}
+
+/// Máximo con la semántica de `math.Max` de Go: si alguno es NaN, el resultado es NaN.
+pub fn gmax(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else {
+        a.max(b)
+    }
+}
+
 pub fn clip(x: f64, lo: f64, hi: f64) -> f64 {
-    x.max(lo).min(hi)
+    gmin(gmax(x, lo), hi)
 }
 
 #[cfg(test)]
@@ -86,6 +104,13 @@ mod tests {
         assert_eq!(r[1], r[2]);
         assert!(r[3].is_nan());
         assert_eq!(rank_pct(&[1.0, 2.0], false), vec![1.0, 0.5]);
+    }
+
+    #[test]
+    fn clip_propagates_nan_like_go() {
+        assert!(clip(f64::NAN, 0.0, 1.0).is_nan());
+        assert_eq!(clip(5.0, 0.0, 1.0), 1.0);
+        assert_eq!(clip(-5.0, 0.0, 1.0), 0.0);
     }
 
     #[test]
