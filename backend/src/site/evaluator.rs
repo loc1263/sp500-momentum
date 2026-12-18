@@ -572,8 +572,7 @@ fn full_cell(c: &xlsx::Cell) -> Value {
                 "#,##0" => (0, ""),
                 _ => (2, ""),
             };
-            // El signo se antepone aunque es-AR ya lo trae: el sitio publicado muestra «--».
-            t = format!("{}{}{suffix}", if *v < 0.0 { "-" } else { "" }, es_num(*v, digits));
+            t = format!("{}{suffix}", es_num(*v, digits));
             n = true;
         }
         xlsx::Value::Blank => {}
@@ -694,9 +693,9 @@ mod tests {
     }
 
     #[test]
-    fn full_cells_keep_the_double_minus_of_the_published_site() {
+    fn full_cells_show_a_single_minus() {
         let c = xlsx::Cell { value: xlsx::Value::Num(-26.2), format: r#"0.0"%""#.into(), tone: Tone::Bad };
-        assert_eq!(full_cell(&c).to_string(), r##"{"t":"--26,2 %","n":true,"k":"bad"}"##);
+        assert_eq!(full_cell(&c).to_string(), r##"{"t":"-26,2 %","n":true,"k":"bad"}"##);
         let g = xlsx::Cell { value: xlsx::Value::Num(1234567.0), format: "#,##0".into(), tone: Tone::None };
         assert_eq!(full_cell(&g).to_string(), r#"{"t":"1.234.567","n":true}"#);
         assert_eq!(full_cell(&xlsx::Cell::default()).to_string(), r#"{"t":""}"#);
