@@ -1,41 +1,54 @@
-// Salida por terminal propia de topwx: el resumen del Top actual y el de cada etapa del Panel.
+// Salida por terminal propia de topwx: el resumen del momentum y el de cada etapa del Panel.
 //
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-18
 
-use crate::{logx, market, numfmt};
+use crate::momentum::Payload;
+use crate::{logx, numfmt};
 
 const BANNER_WIDTH: usize = 70;
+/// Filas de la cartera que se imprimen por consola.
+const TABLA_MAX: usize = 25;
 
-#[allow(clippy::too_many_arguments)]
-pub fn actual(
-    top_n: usize,
-    months: i64,
-    min_cap_b: f64,
-    as_of: &str,
-    window_start: &str,
-    window_rows: usize,
-    headers: &[String],
-    rows: &[Vec<String>],
-    weight: f64,
-    notes: &[String],
-    alternates: &[Vec<String>],
-) {
-    logx::banner(&format!("TOP {top_n} S&P 500{} - últimos {months} meses", market::title(min_cap_b)), BANNER_WIDTH);
-    logx::out(&format!("Datos al cierre del {as_of} (ventana {window_start} a {as_of}, {window_rows} ruedas)"));
-    if min_cap_b != 0.0 {
-        logx::out(&format!("Universo: {} (cap. aprox. >= US$ {} B)", market::label(min_cap_b), numfmt::g(min_cap_b)));
+pub fn momentum(p: &Payload) {
+    for c in &p.carteras {
+        logx::banner(&format!("MOMENTUM RESIDUAL S&P 500 - {} acciones", c.acciones), BANNER_WIDTH);
+        logx::out(&format!(
+            "Señal al cierre del {} (operación al cierre del {}); {} de {} acciones con señal",
+            p.fecha_senal, p.fecha_operacion, p.universo.con_senal, p.universo.indice
+        ));
+        logx::out("");
+        let headers: Vec<String> = ["#", "Ticker", "Sector", "Señal residual", "Señal/riesgo", "Retorno 12-2", "Vol. anual", "Peso"].iter().map(|s| s.to_string()).collect();
+        let rows: Vec<Vec<String>> = c
+            .posiciones
+            .iter()
+            .take(TABLA_MAX)
+            .map(|x| {
+                vec![
+                    x.rango.to_string(),
+                    x.ticker.clone(),
+                    x.sector.clone(),
+                    format!("{}%", numfmt::signed(x.senal * 100.0, 1)),
+                    format!("{:.2}", x.ajustada),
+                    format!("{}%", numfmt::signed(x.bruto * 100.0, 1)),
+                    format!("{:.1}%", x.vol_anual * 100.0),
+                    format!("{:.2}%", x.peso * 100.0),
+                ]
+            })
+            .collect();
+        logx::table(&headers, &rows, 3);
+        if c.posiciones.len() > TABLA_MAX {
+            logx::out(&format!("... y {} más (todas en el JSON).", c.posiciones.len() - TABLA_MAX));
+        }
+        if c.caja > 0.0005 {
+            logx::out(&format!("Caja: {:.1}% (los topes por acción y sector no permiten invertir todo).", c.caja * 100.0));
+        }
+        match &c.cambios {
+            Some(x) => logx::out(&format!("Cambios vs. {}: entran {}, salen {}, se mantienen {}.", c.previa.as_deref().unwrap_or("-"), x.entran.len(), x.salen.len(), x.mantienen.len())),
+            None => logx::out("Cambios: primera cartera guardada, sin una anterior para comparar."),
+        }
     }
-    logx::out("");
-    logx::table(headers, rows, 1);
-    logx::out(&format!("→ Ponderación igual: {weight:.1}% cada una. Se rebalancea cada {months} meses."));
-    for n in notes {
-        logx::out(n);
-    }
-    if !alternates.is_empty() {
-        logx::out("Suplentes (puestos siguientes, como reemplazo posible de alguna acción del top):");
-        logx::table(headers, alternates, 1);
-    }
+    logx::out(&format!("Próxima señal: cierre del {}.", p.proxima_senal));
 }
 
 /// Resumen de una etapa: título en recuadro, tabla con lo generado (cantidad, concepto y archivo) y el resto como notas sangradas.

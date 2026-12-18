@@ -54,10 +54,6 @@ pub fn usd(p: Option<f64>) -> String {
     dec(p, 2)
 }
 
-pub fn billions(p: Option<f64>) -> String {
-    deref_or(p, |v| es_num(v / 1e9, 0))
-}
-
 /// Abrevia un patrimonio: 12,3 B (miles de millones) o 450 M.
 pub fn aum(p: Option<f64>) -> String {
     deref_or(p, |v| if v >= 1e9 { format!("{} B", es_num(v / 1e9, 1)) } else { format!("{} M", es_num(v / 1e6, 0)) })

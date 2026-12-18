@@ -1,5 +1,4 @@
-// Datos de mercado que necesitan el Top actual y el modelo por score: composición Point-in-Time del S&P 500, precios ajustados,
-// acciones en circulación y universos por capitalización.
+// Datos de mercado que necesita el modelo por score: composición Point-in-Time del S&P 500, y precios ajustados.
 //
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-18
@@ -8,13 +7,10 @@ mod constituents;
 mod gaps;
 mod htmltable;
 mod prices;
-mod shares;
-mod universe;
 
 pub use constituents::*;
 pub use htmltable::{parse_tables, Row, Table};
 pub use prices::*;
-pub use universe::*;
 
 use anyhow::Result;
 use chrono::{Duration, NaiveDate};

@@ -140,7 +140,7 @@ pub async fn run(cfg: &Config, y: Client, opt: Options) -> Result<()> {
     }
 
     let risk_free = q.risk_free_ticker.to_uppercase();
-    let (scores, excluded) = etf::score_etfs(&prices, &horizons, cfg.actual.trading_days_per_month, &risk_free, q.min_vol);
+    let (scores, excluded) = etf::score_etfs(&prices, &horizons, q.trading_days_per_month, &risk_free, q.min_vol);
     if scores.rows.is_empty() {
         return Err(errs::GES_EMPTY.error("Ningún ETF tiene historia suficiente para el plazo más largo."));
     }

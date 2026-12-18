@@ -3,7 +3,6 @@
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-18
 
-pub mod actual;
 pub mod cleanup;
 pub mod cli;
 pub mod company;
@@ -12,7 +11,6 @@ pub mod console;
 pub mod dateutil;
 pub mod db;
 pub mod desviacion;
-pub mod engine;
 pub mod errs;
 pub mod etf;
 pub mod evaluator;
@@ -23,6 +21,7 @@ pub mod history;
 pub mod jsonio;
 pub mod logx;
 pub mod market;
+pub mod momentum;
 pub mod model;
 pub mod numfmt;
 pub mod panel;
@@ -37,3 +36,6 @@ pub mod site;
 pub mod visor;
 pub mod xlsx;
 pub mod yahoo;
+
+#[cfg(test)]
+pub(crate) mod testutil;

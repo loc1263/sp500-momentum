@@ -10,6 +10,8 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 
 const fetchJSON = vi.hoisted(() => vi.fn());
 vi.mock('../lib/fetch-json.js', () => ({ fetchJSON }));
+const descargarCSV = vi.hoisted(() => vi.fn());
+vi.mock('../lib/panel.js', async (original) => ({ ...(await original()), descargarCSV }));
 
 import { shell } from '../composables/usePage.js';
 import AboutView from './AboutView.vue';
@@ -35,6 +37,7 @@ async function montar(vista, nombre, Body, { Page = nombre, tabla } = {}) {
 
 beforeEach(() => {
   fetchJSON.mockReset();
+  descargarCSV.mockReset();
   shell.value = null;
 });
 
@@ -45,7 +48,7 @@ describe('estados de página', () => {
     const w = mount(AboutView, { global: { plugins: [router] } });
     await flushPromises();
     expect(w.find('.estado-error').text()).toContain('No se pudieron cargar');
-    fetchJSON.mockResolvedValue({ Page: 'about', Body: { TopN: 5, Months: 12, Sections: [], Concepts: [], Sources: [], Limits: [] } });
+    fetchJSON.mockResolvedValue({ Page: 'about', Body: { Sections: [], Concepts: [], Sources: [], Limits: [] } });
     await w.find('button').trigger('click');
     await flushPromises();
     expect(w.find('.about').exists()).toBe(true);
@@ -60,12 +63,10 @@ describe('estados de página', () => {
 describe('AboutView', () => {
   it('lista secciones, conceptos, fuentes y límites', async () => {
     const w = await montar(AboutView, 'about', {
-      TopN: 20, Months: 12,
       Sections: [{ Name: 'Top', Text: 'Las mejores' }], Concepts: [{ Name: 'Momentum', Text: 'Cuánto subió' }],
       Sources: [{ Name: 'Yahoo', Text: 'Precios' }], Limits: ['Sin dividendos', 'Sin costos'],
     });
-    expect(w.text()).toContain('las 20 acciones');
-    expect(w.text()).toContain('Plazo de referencia: 12 meses');
+    expect(w.text()).toContain('momentum residual');
     expect(w.findAll('.cards .item')).toHaveLength(2);
     expect(w.find('dt').text()).toBe('Yahoo');
     expect(w.findAll('details li').map((l) => l.text())).toEqual(['Sin dividendos', 'Sin costos']);
@@ -146,42 +147,65 @@ describe('EvaluadorView', () => {
 });
 
 describe('IndexView', () => {
-  const oculta = (w) => w.element.style.display === 'none';
   const inline = (...ts) => ({ Cells: ts.map((Text) => ({ Text })) });
-  const universo = (Key, extra = {}) => ({
-    Key, AsOf: '2026-12-03', Months: 12, PickCount: 2, Weight: '50 %', From: '2025-12-03', NextRebalance: '2027-01-01', Anchor: '2026-01-01',
-    Picks: [inline('1', 'AAA', '10 %', '100', '5', '50 %'), inline('2', 'BBB', '9 %', '90', '4', '50 %')], Alternates: [], Tracking: [], ...extra,
+  const cartera = (Key, extra = {}) => ({
+    Key, PickCount: Number(Key), SectorQuota: 5, StockCap: '8%', SectorCap: '25%', Cash: '', Changes: null, FirstRun: true,
+    Picks: [inline('1', 'AAA', 'Alfa', 'Tech', '+25,0%', '2,50', '+10,0%', '30,0%', '2,00%', '100,00')],
+    Sectors: [inline('Tech', '20', '25,0%')], Tracking: [], ...extra,
   });
-  const opciones = [{ Value: 'sp', Label: 'S&P 500', Selected: false }, { Value: 'ipsa', Label: 'IPSA', Selected: true }];
-
-  it('muestra el universo marcado y cambia de universo con el selector', async () => {
-    const w = await montar(IndexView, 'index', { Options: opciones, Universe: [universo('sp'), universo('ipsa', { PickCount: 3 })] });
-    const secciones = w.findAll('section');
-    expect(oculta(secciones[0])).toBe(true);
-    expect(oculta(secciones[1])).toBe(false);
-    expect(w.find('h2').text()).toContain('Top 2');
-    await w.find('[data-switch=u]').setValue('sp');
-    expect(oculta(secciones[0])).toBe(false);
-    expect(oculta(secciones[1])).toBe(true);
+  const cuerpo = (carteras) => ({
+    AsOf: '2026-11-30', Exec: '2026-12-01', Next: '2026-12-31', Formation: 12, Skip: 1, Regression: 36, VolDays: 60, RiskAdjusted: true,
+    Index: 503, WithSignal: 495, Carteras: carteras,
   });
 
-  it('informa los cambios, los suplentes y el seguimiento', async () => {
-    const u = universo('ipsa', {
-      Changes: { Previous: '2026-06-01', None: false, Entered: 'AAA', Exited: 'ZZZ', Kept: 'BBB' },
-      Alternates: [inline('3', 'CCC', '8 %', '80', '3')], Tracking: [inline('2026-06-01', '2026-12-03', '185', 'Vigente', 'AAA, BBB', '4 %')],
+  it('muestra las dos carteras, una debajo de la otra y sin selector', async () => {
+    const w = await montar(IndexView, 'index', cuerpo([cartera('10'), cartera('20')]));
+    expect(w.find('select').exists()).toBe(false);
+    const titulos = w.findAll('section h2').map((h) => h.text());
+    expect(titulos).toEqual(['Cartera de 10 acciones', 'Cartera de 20 acciones']);
+    expect(w.findAll('section').every((s) => s.element.style.display !== 'none')).toBe(true);
+  });
+
+  it('muestra las fechas y los parámetros una sola vez', async () => {
+    const w = await montar(IndexView, 'index', cuerpo([cartera('10'), cartera('20')]));
+    expect(w.findAll('.overview')).toHaveLength(1);
+    expect(w.find('.overview').text()).toContain('2026-11-30');
+    expect(w.find('.overview').text()).toContain('495 de 503');
+    expect(w.text()).toContain('t-12 a t-2');
+    expect(w.text()).toContain('unidades de riesgo residual');
+    expect(w.text()).toContain('a lo sumo 5 acciones por sector');
+    expect(w.findAll('.muted').filter((m) => m.text().includes('Primera cartera guardada'))).toHaveLength(2);
+    expect(w.text()).not.toContain('Seguimiento de carteras anteriores');
+    expect(w.text()).not.toContain('Caja:');
+  });
+
+  it('informa los cambios, la caja y el seguimiento de cada cartera', async () => {
+    const c = cartera('20', {
+      Changes: { Previous: '2026-10-30', None: false, Entered: 'AAA', Exited: 'ZZZ', Kept: 'BBB' }, FirstRun: false, Cash: '12,0%',
+      Tracking: [inline('2026-10-30', '2026-11-02', '2026-12-01', '29', 'cerrada', '95', '+3,0%', '+1,0%', '+2,0%')],
     });
-    const w = await montar(IndexView, 'index', { Options: opciones, Universe: [u] });
+    const w = await montar(IndexView, 'index', cuerpo([cartera('10'), c]));
+    expect(w.findAll('.changes')).toHaveLength(1);
     expect(w.find('.changes').text()).toContain('entran AAA');
-    expect(w.text()).toContain('Suplentes');
-    expect(w.text()).toContain('Seguimiento de selecciones anteriores');
+    expect(w.text()).toContain('Caja: 12,0%');
+    expect(w.text()).toContain('Seguimiento de carteras anteriores (20 acciones)');
   });
 
-  it('sin cambios o en la primera corrida lo dice', async () => {
-    let w = await montar(IndexView, 'index', { Options: opciones, Universe: [universo('ipsa', { Changes: { Previous: 'x', None: true } })] });
+  it('cada tabla tiene su botón para bajar el CSV con los valores crudos', async () => {
+    const c = (Key, V) => cartera(Key, { Picks: [{ Cells: [{ Text: '1', V: '1' }, { Text: 'AAA' }, { Text: 'Alfa, Inc.' }, { Text: 'Tech' }, { Text: '+25,0%', V }, { Text: '2,50', V: '2.5' }, { Text: '+10,0%', V: '0.1' }, { Text: '30,0%', V: '0.3' }, { Text: '2,00%', V: '0.02' }, { Text: '100,00', V: '100' }] }] });
+    const w = await montar(IndexView, 'index', cuerpo([c('10', '0.25'), c('20', '0.4')]));
+    expect(w.findAll('button[data-csv]')).toHaveLength(2);
+    await w.find('button[data-csv="20"]').trigger('click');
+    expect(descargarCSV).toHaveBeenCalledTimes(1);
+    const [nombre, contenido] = descargarCSV.mock.calls[0];
+    expect(nombre).toBe('momentum_20_acciones_2026-11-30.csv');
+    expect(contenido).toContain('Peso (fracción)');
+    expect(contenido).toContain('1,AAA,"Alfa, Inc.",Tech,0.4,2.5,0.1,0.3,0.02,100');
+  });
+
+  it('sin cambios lo dice', async () => {
+    const w = await montar(IndexView, 'index', cuerpo([cartera('20', { Changes: { Previous: 'x', None: true }, FirstRun: false })]));
     expect(w.find('.changes').text()).toContain('ninguno');
-    w = await montar(IndexView, 'index', { Options: opciones, Universe: [universo('ipsa', { FirstRun: true, NextRebalance: '' })] });
-    expect(w.text()).toContain('Primera corrida guardada');
-    expect(w.text()).not.toContain('Próximo rebalanceo');
   });
 });
 

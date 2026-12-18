@@ -12,7 +12,7 @@ const { page, state } = usePage('about');
   <PageGate :page="page" :state="state">
     <div class="about">
       <h2>Qué es esta aplicación</h2>
-      <p>Evalúa una estrategia de <strong>momentum</strong> sobre el S&amp;P 500: cada <em>N</em> meses se compran, con ponderación igual, las {{ page.Body.TopN }} acciones que más subieron en los últimos <em>N</em> meses. Muestra qué elegiría hoy. Plazo de referencia: {{ page.Body.Months }} meses.</p>
+      <p>Calcula una cartera de <strong>momentum residual</strong> sobre el S&amp;P 500: cada mes se eligen las acciones que más subieron entre 12 y 2 meses atrás una vez descontado lo que explican el mercado, el tamaño y el valor, ponderadas por el inverso de su volatilidad. Muestra la cartera de hoy, no una simulación del pasado.</p>
       <p class="muted">Herramienta de análisis personal y educativa. <strong>No es una recomendación de inversión.</strong></p>
 
       <h2>Qué muestra cada sección</h2>
@@ -20,9 +20,6 @@ const { page, state } = usePage('about');
 
       <h2>Conceptos clave</h2>
       <div class="cards"><div v-for="(i, k) in page.Body.Concepts" :key="k" class="item"><strong>{{ i.Name }}</strong><p>{{ i.Text }}</p></div></div>
-
-      <h2>Filtros</h2>
-      <p><strong>Universo:</strong> índice completo, large-cap + mega-cap (desde US$ 10.000 M) o mega-cap (desde US$ 200.000 M).</p>
 
       <h2>Datos</h2>
       <dl><template v-for="(i, k) in page.Body.Sources" :key="k"><dt>{{ i.Name }}</dt><dd>{{ i.Text }}</dd></template></dl>

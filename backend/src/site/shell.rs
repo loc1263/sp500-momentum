@@ -21,12 +21,12 @@ struct Tab {
 
 const TABS: [Tab; 13] = [
     Tab {
-        id: "actual",
+        id: "momentum",
         group: "Momentum",
-        label: "Top actual",
-        title: "",
+        label: "Momentum residual",
+        title: "Momentum residual del S&P 500",
         file: "index.html",
-        sub: "Momentum: cada N meses se compran, con ponderación igual, las acciones que más subieron en los últimos N meses.",
+        sub: "Cada mes se compran las acciones del S&P 500 con más retorno entre 12 y 2 meses atrás, una vez descontado lo que explican el mercado, el tamaño y el valor, ponderadas por el inverso de su volatilidad.",
     },
     Tab {
         id: "etfq",
@@ -134,21 +134,11 @@ const ABOUT: Tab = Tab { id: "about", group: "", label: "About", title: "About",
 pub struct Meta {
     pub generated: String,
     pub run_date: String,
-    pub top_n: i64,
-    pub months: i64,
 }
 
 pub fn meta_of(r: Option<&Report>) -> Meta {
     let Some(r) = r else { return Meta::default() };
-    Meta { generated: r.generated_at.replacen('T', " ", 1), run_date: r.run_date.clone().unwrap_or_default(), top_n: r.settings.top_n, months: r.settings.months }
-}
-
-fn title_of(t: &Tab, m: &Meta) -> String {
-    match () {
-        _ if !t.title.is_empty() => t.title.to_string(),
-        _ if m.top_n > 0 => format!("Top {} del S&P 500", m.top_n),
-        _ => "Top N del S&P 500".to_string(),
-    }
+    Meta { generated: r.generated_at.replacen('T', " ", 1), run_date: r.run_date.clone().unwrap_or_default() }
 }
 
 fn nav_link(label: &str, href: &str, active: bool) -> Value {
@@ -175,7 +165,7 @@ pub fn shell(page: &str, current: &str, m: &Meta, generated_fallback: &str, body
         sub.push_str(&format!(" Corrida del {}.", m.run_date));
     }
     let generated = if m.generated.is_empty() { generated_fallback } else { &m.generated };
-    let title = title_of(cur, m);
+    let title = cur.title;
     json!({
         "Page": page,
         "SiteName": SITE_NAME,
@@ -196,7 +186,7 @@ mod tests {
 
     #[test]
     fn groups_collect_consecutive_tabs_and_mark_the_active_one() {
-        let m = Meta { generated: "2026-12-01 10:00:00".into(), run_date: "2026-12-01".into(), top_n: 10, months: 3 };
+        let m = Meta { generated: "2026-12-01 10:00:00".into(), run_date: "2026-12-01".into() };
         let s = shell("panel", "panel-riesgo", &m, "", Value::Null);
         let groups = s["Groups"].as_array().unwrap();
         assert_eq!(groups.len(), 9);
@@ -208,13 +198,12 @@ mod tests {
     }
 
     #[test]
-    fn home_title_uses_top_n_and_about_has_no_run_date() {
-        let m = Meta { run_date: "2026-12-01".into(), top_n: 10, ..Default::default() };
-        let home = shell("actual", "actual", &m, "fallback", Value::Null);
-        assert_eq!((home["Title"].as_str(), home["Home"]["Active"].as_bool()), (Some("Top 10 del S&P 500"), Some(true)));
+    fn home_is_the_momentum_page_and_about_has_no_run_date() {
+        let m = Meta { run_date: "2026-12-01".into(), ..Default::default() };
+        let home = shell("momentum", "momentum", &m, "fallback", Value::Null);
+        assert_eq!((home["Title"].as_str(), home["Home"]["Active"].as_bool()), (Some("Momentum residual del S&P 500"), Some(true)));
         assert!(home["Footer"].as_str().unwrap().starts_with("Generado el fallback."));
         let about = shell("about", "about", &m, "", Value::Null);
         assert_eq!((about["Sub"].as_str(), about["About"]["Active"].as_bool()), (Some("Qué se muestra en esta aplicación y cómo leerlo."), Some(true)));
-        assert_eq!(shell("x", "actual", &Meta::default(), "", Value::Null)["Title"], "Top N del S&P 500");
     }
 }

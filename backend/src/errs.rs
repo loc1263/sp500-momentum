@@ -107,7 +107,7 @@ codes! {
     EVA_TOO_FEW = ("TOP-EVA-002", "error", "Se obtuvieron datos de muy pocas empresas",
         "No se guardó el resultado para no reemplazar el anterior con uno incompleto. Suele ser un límite de Yahoo: reintenta más tarde o baja [evaluator] min_coverage.");
     EVA_NO_LIST = ("TOP-EVA-003", "warning", "Una de las listas de empresas está vacía",
-        "El evaluador sigue con las demás. Para el S&P 500, corre antes topwx actual o el pipeline completo (bajan la lista actual del índice); si no quieres ese universo, pon [evaluator] sp500 = false.");
+        "El evaluador sigue con las demás. Para el S&P 500, corre antes topwx quant o el pipeline completo (bajan la lista actual del índice); si no quieres ese universo, pon [evaluator] sp500 = false.");
 
     VIS_NO_REF = ("TOP-VIS-001", "error", "No se pudo bajar el historial de SPY",
         "SPY es la referencia de beta y de los rendimientos relativos. Revisa la conexión o reintenta más tarde (suele ser un límite de Yahoo).");
@@ -133,6 +133,15 @@ codes! {
         "No se guardó el resultado para no reemplazar el anterior con uno incompleto. Suele ser un límite de Yahoo: reintenta más tarde o baja [sector] min_coverage.");
     SEC_CALCULO = ("TOP-SEC-003", "error", "No se pudo calcular la señal o el seguimiento de sectores",
         "Faltan datos: la señal necesita [sector] lookback + 2 meses cerrados y el seguimiento 55 sesiones. Sube [sector] years o reintenta más tarde.");
+
+    MOM_SIN_FACTORES = ("TOP-MOM-001", "error", "Sin precios de los ETF que arman los factores del momentum residual",
+        "Se necesitan SPY, IWM, IWD, IWF y ^IRX. Suele ser un límite de Yahoo: reintenta más tarde.");
+    MOM_HISTORIA_CORTA = ("TOP-MOM-002", "error", "Pocos meses de precios para la regresión del momentum residual",
+        "La señal necesita [momentum] regression_months + 2 cierres de mes. Sube [momentum] years.");
+    MOM_POCOS = ("TOP-MOM-003", "error", "Muy pocas acciones con señal de momentum",
+        "No se guardó el resultado para no reemplazar el anterior con uno incompleto. Suele ser un límite de Yahoo: reintenta más tarde o baja [momentum] min_coverage.");
+    MOM_SIN_SECTOR = ("TOP-MOM-004", "warning", "Acciones sin sector en la lista de empresas",
+        "Entran al momentum como «Sin sector»: comparten un solo tope de sector.");
 
     PAN_SIN_CONTACTO = ("TOP-PAN-001", "error", "Falta el contacto para la SEC",
         "La SEC exige identificarse con «Nombre correo@dominio.com». Define la variable de entorno SEC_USER_AGENT (en GitHub, el secreto del mismo nombre) o [panel.sec] user_agent en config.local.toml.");

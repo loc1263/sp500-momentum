@@ -5,11 +5,11 @@
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-18
 
-mod actual;
 mod evaluator;
 mod etfq;
 mod flows;
 mod fmt;
+mod momentum;
 mod panel;
 mod pages;
 mod quant;
@@ -24,7 +24,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::report::Report;
-use crate::{etfq as etfq_data, gojson, visor as visor_data};
+use crate::{etfq as etfq_data, gojson, momentum as momentum_data, visor as visor_data};
 
 pub use evaluator::Payload as EvaluatorPayload;
 use shell::Meta;
@@ -37,6 +37,7 @@ pub struct Inputs {
     pub evaluator: Option<evaluator::Payload>,
     pub quant: Option<quant::QuantData>,
     pub sector: Option<Value>,
+    pub momentum: Option<momentum_data::Payload>,
     pub panel: Option<panel::PanelData>,
     /// Carpeta que dejó `topwx desviacion`; vacía si no existe.
     pub desviacion_dir: String,
@@ -50,6 +51,7 @@ pub struct Paths {
     pub evaluator: String,
     pub desviacion: String,
     pub sector: String,
+    pub momentum: String,
     pub panel: String,
 }
 
@@ -84,6 +86,7 @@ pub fn load_inputs(p: &Paths) -> Result<Inputs> {
         evaluator: read_json(&p.evaluator)?,
         quant,
         sector: read_json(&p.sector)?,
+        momentum: read_json(&p.momentum)?,
         panel: panel::load(&p.panel)?,
         desviacion_dir: p.desviacion.clone(),
     })
@@ -155,7 +158,7 @@ pub fn build(inp: &Inputs, site_dir: &Path) -> Result<PathBuf> {
     }
     remove_dir(&b.public.join(pages::TABLAS_DIR))?;
     b.visor(inp.visor.as_ref())?;
-    b.actual(inp.report.as_ref())?;
+    b.momentum(inp.momentum.as_ref())?;
     b.etfq(inp.etfq.as_ref())?;
     b.evaluator(inp.evaluator.as_ref())?;
     b.quant(inp.quant.as_ref())?;
@@ -222,7 +225,7 @@ mod tests {
     #[test]
     fn build_writes_pages_for_missing_inputs() {
         let dir = tempfile::tempdir().unwrap();
-        let inp = Inputs { visor: None, report: None, etfq: None, evaluator: None, quant: None, sector: None, panel: None, desviacion_dir: String::new() };
+        let inp = Inputs { visor: None, report: None, etfq: None, evaluator: None, quant: None, sector: None, momentum: None, panel: None, desviacion_dir: String::new() };
         let data = build(&inp, dir.path()).unwrap();
         let about = std::fs::read_to_string(data.join("about.json")).unwrap();
         assert!(about.starts_with("{\"Page\":\"missing\",\"SiteName\":\"Momentum y Scores\""), "{about}");

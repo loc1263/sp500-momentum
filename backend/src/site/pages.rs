@@ -22,19 +22,20 @@ fn items(list: &[(&str, &str)]) -> Value {
     Value::Array(list.iter().map(|(n, t)| json!({"Name": n, "Text": t})).collect())
 }
 
-fn about_page(top_n: i64, months: i64) -> Value {
+fn about_page() -> Value {
     json!({
-        "TopN": top_n,
-        "Months": months,
         "Sections": items(&[
-            ("Top actual", "Las acciones que hoy lideran el ranking de momentum (N-0), con suplentes, qué entra y sale, próximo rebalanceo y seguimiento de selecciones pasadas."),
+            ("Momentum residual", "La cartera de momentum de hoy: las acciones del S&P 500 con más retorno entre 12 y 2 meses atrás una vez descontados el mercado, el tamaño y el valor, ponderadas por el inverso de su volatilidad, con qué entra y sale respecto del mes anterior y el seguimiento de las carteras pasadas."),
             ("ETFs por gestora", "Los ETFs de iShares, Vanguard, SPDR, Invesco y Schwab: momentum ajustado por riesgo y calidad (costo y tamaño) dentro de cada categoría. Es una foto de hoy."),
             ("Modelo por score", "Scores de momentum, salud financiera y técnico para todo el S&P 500, su promedio y Markowitz sobre las mejores. Es una foto de hoy."),
             ("Evaluador de empresas", "Análisis fundamental de cada acción del S&P 500: rentabilidad, crecimiento, caja, deuda, valoración, tendencia y comparación con competidores, con un veredicto por categoría. Es independiente de los scores y usa reglas generales que dependen del sector."),
         ]),
         "Concepts": items(&[
-            ("Momentum", "La idea de que las acciones que más subieron en los últimos meses tienden a seguir subiendo un tiempo. Se mide con el retorno del período."),
-            ("Rebalanceo", "Cada N meses se revisa la cartera: salen las acciones que dejaron de liderar y entran las nuevas. Cada cambio tiene un costo de comisión."),
+            ("Momentum", "La idea de que las acciones que más subieron en los últimos meses tienden a seguir subiendo un tiempo. Se mide con el retorno de los meses 12 a 2 hacia atrás: el último mes se omite porque suele revertir."),
+            ("Momentum residual", "Es el mismo retorno, pero de lo que el mercado, el tamaño y el valor no explican. Cada mes se regresa el retorno de cada acción contra esos factores en los últimos 36 meses y se acumulan los residuos (sin el alfa) de la ventana de formación. Una acción que solo subió porque subió el mercado no puntúa."),
+            ("Factores", "Mercado = SPY menos la tasa libre de riesgo (letras a 13 semanas), tamaño = IWM menos SPY y valor = IWD menos IWF. Son aproximaciones con ETF de los factores de Fama y French, sin rezago de publicación."),
+            ("Rebalanceo", "Cada mes se recalcula la señal al cierre del último día del mes y se opera al cierre del día hábil siguiente. Cada cambio tiene un costo de comisión."),
+            ("Inverso de la volatilidad", "Cada acción pesa en proporción a 1 ÷ su volatilidad de los últimos 60 días, con un tope por acción y por sector. Lo que supera un tope se reparte entre las demás; si no se puede invertir todo, el resto queda en caja."),
             ("Volatilidad", "Cuánto oscila el precio en un año (desviación estándar anual). Más alta = más riesgo, para bien y para mal."),
             ("Caída máxima", "La mayor baja desde un máximo hasta el mínimo que le siguió. Muestra lo que habría dolido en el peor momento."),
             ("Tasa libre de riesgo", "Lo que rinde una inversión sin riesgo (por ejemplo, bonos del Tesoro). Es el punto de comparación: 4% en el modelo por score."),
@@ -50,10 +51,10 @@ fn about_page(top_n: i64, months: i64) -> Value {
         ]),
         "Sources": items(&[
             ("Precios y datos financieros", "Yahoo Finance (precios ajustados, volumen y últimos estados financieros)."),
-            ("Composición del S&P 500", "CSV de hanshof/sp500_constituents y altas y bajas de Wikipedia: en cada fecha solo compiten las empresas que estaban en el índice (Point-in-Time)."),
+            ("Composición del S&P 500", "Lista actual de empresas con su sector GICS."),
         ]),
         "Limits": [
-            "La capitalización large-cap y mega-cap usa las acciones en circulación de hoy, lo que adelanta la entrada de empresas hoy grandes.",
+            "Momentum residual: es la cartera de hoy, no una simulación del pasado; los factores son aproximaciones con ETF y el sector es el actual de cada empresa.",
             "Modelo por score: datos financieros de los últimos publicados, sin histórico.",
             "Sin impuestos ni deslizamiento (diferencia entre el precio de cierre y el obtenido).",
         ],
@@ -80,7 +81,7 @@ impl Builder {
         if r.is_none() {
             return self.missing("about.html", "about", "No se pudo cargar el reporte. Ejecute topwx export (o el pipeline) en backend/ y vuelva a generar el sitio.");
         }
-        self.write("about.html", "about", "about", about_page(self.meta.top_n, self.meta.months))
+        self.write("about.html", "about", "about", about_page())
     }
 
     /// Pasa al sitio el JSON de topwx sector; los gráficos los pinta sector.js al abrir la página.

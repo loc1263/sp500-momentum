@@ -515,7 +515,7 @@ mod tests {
 
     #[test]
     fn inputs_blend_history_with_the_prior() {
-        let p = crate::engine::testutil::make_prices("2023-01-02", 300, 3);
+        let p = crate::testutil::make_prices("2023-01-02", 300, 3);
         let (mu, sigma) = inputs(&p, 0.25, 0.09);
         assert_eq!(mu.len(), 3);
         assert!(mu[2] > mu[0]);

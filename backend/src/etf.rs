@@ -124,7 +124,7 @@ pub fn score_etfs(prices: &Prices, horizons: &[i64], trading_days_per_month: i64
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::testutil::bdays_n;
+    use crate::testutil::bdays_n;
 
     fn prices(series: &[(&str, Vec<f64>)]) -> Prices {
         let n = series[0].1.len();

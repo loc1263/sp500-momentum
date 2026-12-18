@@ -1,4 +1,4 @@
-// Historial que no se puede regenerar (Top actual, suplentes y ranking de ETFs) en un JSON versionado, para que sobreviva aunque se
+// Historial que no se puede regenerar (carteras de momentum y ranking de ETFs) en un JSON versionado, para que sobreviva aunque se
 // pierda la base SQLite, que es solo caché (p. ej. en GitHub Actions).
 //
 // Autor: Luis Oyanader C + Claude
@@ -11,21 +11,21 @@ use rusqlite::{params, Connection};
 use serde::Deserialize;
 
 use crate::config::Config;
-use crate::gojson::{num, opt, string};
+use crate::gojson::{num, string};
 use crate::db;
 
-const VERSION: i64 = 1;
+const VERSION: i64 = 2;
 
 struct PickRow {
     run_at: String,
     as_of: String,
-    months: i64,
-    min_cap_billions: Option<f64>,
+    portfolio: i64,
     rank: i64,
     ticker: String,
-    return_lookback: f64,
+    sector: String,
+    signal: f64,
+    weight: f64,
     price: f64,
-    market_cap: Option<f64>,
 }
 
 struct EtfRow {
@@ -44,13 +44,14 @@ struct EtfRow {
 struct PickIn {
     run_at: String,
     as_of: String,
-    months: i64,
-    min_cap_billions: Option<f64>,
+    #[serde(default)]
+    portfolio: i64,
     rank: i64,
     ticker: String,
-    return_lookback: f64,
+    sector: String,
+    signal: f64,
+    weight: f64,
     price: f64,
-    market_cap: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -70,30 +71,15 @@ struct EtfIn {
 struct FileIn {
     version: i64,
     #[serde(default)]
-    actual_picks: Vec<PickIn>,
-    #[serde(default)]
-    actual_alternates: Vec<PickIn>,
+    momentum_picks: Vec<PickIn>,
     #[serde(default)]
     etf_scores: Vec<EtfIn>,
 }
 
-fn read_picks(d: &Connection, table: &str) -> Result<Vec<PickRow>> {
-    let mut st = d.prepare(&format!(
-        "SELECT run_at, as_of, months, min_cap_billions, rank, ticker, return_lookback, price, market_cap FROM {table} \
-         ORDER BY as_of, run_at, COALESCE(min_cap_billions, 0), months, rank"
-    ))?;
+fn read_picks(d: &Connection) -> Result<Vec<PickRow>> {
+    let mut st = d.prepare("SELECT run_at, as_of, portfolio, rank, ticker, sector, signal, weight, price FROM momentum_picks ORDER BY as_of, portfolio, run_at, rank")?;
     let rows = st.query_map([], |r| {
-        Ok(PickRow {
-            run_at: r.get(0)?,
-            as_of: r.get(1)?,
-            months: r.get(2)?,
-            min_cap_billions: r.get(3)?,
-            rank: r.get(4)?,
-            ticker: r.get(5)?,
-            return_lookback: r.get(6)?,
-            price: r.get(7)?,
-            market_cap: r.get(8)?,
-        })
+        Ok(PickRow { run_at: r.get(0)?, as_of: r.get(1)?, portfolio: r.get(2)?, rank: r.get(3)?, ticker: r.get(4)?, sector: r.get(5)?, signal: r.get(6)?, weight: r.get(7)?, price: r.get(8)? })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
@@ -118,16 +104,16 @@ fn read_etf(d: &Connection) -> Result<Vec<EtfRow>> {
 
 fn pick_json(r: &PickRow) -> String {
     format!(
-        "{{\"run_at\":{},\"as_of\":{},\"months\":{},\"min_cap_billions\":{},\"rank\":{},\"ticker\":{},\"return_lookback\":{},\"price\":{},\"market_cap\":{}}}",
+        "{{\"run_at\":{},\"as_of\":{},\"portfolio\":{},\"rank\":{},\"ticker\":{},\"sector\":{},\"signal\":{},\"weight\":{},\"price\":{}}}",
         string(&r.run_at),
         string(&r.as_of),
-        r.months,
-        opt(r.min_cap_billions),
+        r.portfolio,
         r.rank,
         string(&r.ticker),
-        num(r.return_lookback),
-        num(r.price),
-        opt(r.market_cap)
+        string(&r.sector),
+        num(r.signal),
+        num(r.weight),
+        num(r.price)
     )
 }
 
@@ -161,10 +147,9 @@ fn section(out: &mut String, name: &str, items: Vec<String>) {
     out.push(']');
 }
 
-fn encode(picks: &[PickRow], alts: &[PickRow], etf: &[EtfRow]) -> String {
+fn encode(picks: &[PickRow], etf: &[EtfRow]) -> String {
     let mut out = format!("{{\n\"version\": {VERSION}");
-    section(&mut out, "actual_picks", picks.iter().map(pick_json).collect());
-    section(&mut out, "actual_alternates", alts.iter().map(pick_json).collect());
+    section(&mut out, "momentum_picks", picks.iter().map(pick_json).collect());
     section(&mut out, "etf_scores", etf.iter().map(etf_json).collect());
     out.push_str("\n}\n");
     out
@@ -176,8 +161,8 @@ pub fn save(cfg: &Config, d: &Connection) -> Result<()> {
     if cfg.output.history_file.is_empty() {
         return Ok(());
     }
-    let (picks, alts, etf) = (read_picks(d, "actual_picks")?, read_picks(d, "actual_alternates")?, read_etf(d)?);
-    let out = encode(&picks, &alts, &etf);
+    let (picks, etf) = (read_picks(d)?, read_etf(d)?);
+    let out = encode(&picks, &etf);
     if std::fs::read_to_string(path).is_ok_and(|old| old == out) {
         return Ok(());
     }
@@ -185,13 +170,13 @@ pub fn save(cfg: &Config, d: &Connection) -> Result<()> {
         std::fs::create_dir_all(dir)?;
     }
     crate::jsonio::write_atomic(path, &out)?;
-    log::info!("Historial guardado: {} ({} selecciones, {} suplentes, {} filas de ETFs)", path.display(), picks.len(), alts.len(), etf.len());
+    log::info!("Historial guardado: {} ({} posiciones de momentum, {} filas de ETFs)", path.display(), picks.len(), etf.len());
     Ok(())
 }
 
 fn is_empty(d: &Connection) -> Result<bool> {
     let n: i64 = d.query_row(
-        "SELECT (SELECT COUNT(*) FROM actual_picks) + (SELECT COUNT(*) FROM actual_alternates) + (SELECT COUNT(*) FROM etf_scores)",
+        "SELECT (SELECT COUNT(*) FROM momentum_picks) + (SELECT COUNT(*) FROM etf_scores)",
         [],
         |r| r.get(0),
     )?;
@@ -210,7 +195,7 @@ pub fn restore(cfg: &Config) -> Result<()> {
         Err(e) => return Err(e.into()),
     };
     let f: FileIn = serde_json::from_str(&raw).with_context(|| format!("historial {}", path.display()))?;
-    if f.version != VERSION {
+    if !(1..=VERSION).contains(&f.version) {
         bail!("historial {}: versión {} no soportada", path.display(), f.version);
     }
     let mut d = db::open(Path::new(&cfg.data.db_path))?;
@@ -218,13 +203,9 @@ pub fn restore(cfg: &Config) -> Result<()> {
         return Ok(());
     }
     db::tx(&mut d, |tx| {
-        for (table, rows) in [("actual_picks", &f.actual_picks), ("actual_alternates", &f.actual_alternates)] {
-            let mut st = tx.prepare(&format!(
-                "INSERT INTO {table} (run_at, as_of, months, min_cap_billions, rank, ticker, return_lookback, price, market_cap) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-            ))?;
-            for r in rows {
-                st.execute(params![r.run_at, r.as_of, r.months, r.min_cap_billions, r.rank, r.ticker, r.return_lookback, r.price, r.market_cap])?;
-            }
+        let mut st = tx.prepare("INSERT INTO momentum_picks (run_at, as_of, portfolio, rank, ticker, sector, signal, weight, price) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")?;
+        for r in &f.momentum_picks {
+            st.execute(params![r.run_at, r.as_of, r.portfolio, r.rank, r.ticker, r.sector, r.signal, r.weight, r.price])?;
         }
         let mut st = tx.prepare("INSERT INTO etf_scores (run_at, as_of, rank, ticker, score, vol, max_dd, sma_dist, returns) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")?;
         for r in &f.etf_scores {
@@ -233,10 +214,9 @@ pub fn restore(cfg: &Config) -> Result<()> {
         Ok(())
     })?;
     log::info!(
-        "Historial restaurado desde {} ({} selecciones, {} suplentes, {} filas de ETFs)",
+        "Historial restaurado desde {} ({} posiciones de momentum, {} filas de ETFs)",
         path.display(),
-        f.actual_picks.len(),
-        f.actual_alternates.len(),
+        f.momentum_picks.len(),
         f.etf_scores.len()
     );
     Ok(())
@@ -245,7 +225,7 @@ pub fn restore(cfg: &Config) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::repo::{self, replace_picks, testdb::mem, Pick};
+    use crate::repo::testdb::mem;
 
     fn cfg_in(dir: &Path) -> Config {
         let mut c = Config::default();
@@ -258,19 +238,18 @@ mod tests {
     fn save_then_restore_roundtrip_is_stable() {
         let dir = tempfile::tempdir().unwrap();
         let cfg = cfg_in(dir.path());
-        let mut d = mem();
-        let p = |rank, t: &str| Pick { rank, ticker: t.into(), return_lookback: 0.25, price: 100.0, market_cap: (rank == 1).then_some(1.5e11) };
-        replace_picks(&mut d, "2026-12-18T10:00:00", "2026-12-17", 3, 0.0, &[p(1, "AAPL")], &[p(2, "MSFT")]).unwrap();
+        let d = mem();
+        d.execute("INSERT INTO momentum_picks VALUES ('2026-12-18T10:00:00','2026-11-30',20,1,'AAPL','Information Technology',0.25,0.05,100)", []).unwrap();
         d.execute("INSERT INTO etf_scores VALUES ('r','2026-12-17',1,'SPY',0.5,0.2,-0.1,0.03,'{\"3\":0.1}')", []).unwrap();
         save(&cfg, &d).unwrap();
         let text = std::fs::read_to_string(&cfg.output.history_file).unwrap();
-        assert!(text.contains("\"price\":100,"), "{text}");
-        assert!(text.contains("\"market_cap\":150000000000}"));
+        assert!(text.contains("\"price\":100}"), "{text}");
+        assert!(text.contains("\"weight\":0.05,"));
         assert!(text.contains("\"returns\":{\"3\":0.1}"));
         serde_json::from_str::<serde_json::Value>(&text).unwrap();
         restore(&cfg).unwrap();
         let d2 = db::open(Path::new(&cfg.data.db_path)).unwrap();
-        assert_eq!(repo::picks_of_day(&d2, "2026-12-18").unwrap().len(), 1);
+        assert_eq!(read_picks(&d2).unwrap().len(), 1);
         restore(&cfg).unwrap();
         save(&cfg, &d2).unwrap();
         assert_eq!(std::fs::read_to_string(&cfg.output.history_file).unwrap(), text);

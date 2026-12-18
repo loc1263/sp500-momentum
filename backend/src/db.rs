@@ -89,6 +89,27 @@ DROP TABLE IF EXISTS equity;
 DROP TABLE IF EXISTS runs;
 ",
     },
+    Migration {
+        version: 7,
+        script: "
+CREATE TABLE IF NOT EXISTS momentum_picks (
+    run_at TEXT, as_of TEXT, rank INTEGER, ticker TEXT, sector TEXT, signal REAL, weight REAL, price REAL
+);
+CREATE INDEX IF NOT EXISTS idx_momentum_picks_as_of ON momentum_picks (as_of);
+DROP TABLE IF EXISTS actual_picks;
+DROP TABLE IF EXISTS actual_alternates;
+",
+    },
+    Migration {
+        version: 8,
+        script: "
+DROP TABLE IF EXISTS momentum_picks;
+CREATE TABLE momentum_picks (
+    run_at TEXT, as_of TEXT, portfolio INTEGER, rank INTEGER, ticker TEXT, sector TEXT, signal REAL, weight REAL, price REAL
+);
+CREATE INDEX idx_momentum_picks_as_of ON momentum_picks (portfolio, as_of);
+",
+    },
 ];
 
 pub fn latest_version() -> i64 {

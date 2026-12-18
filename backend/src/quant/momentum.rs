@@ -47,7 +47,7 @@ pub fn momentum_score(mom12: &[f64], mom6: &[f64]) -> Vec<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::testutil::make_prices;
+    use crate::testutil::make_prices;
 
     #[test]
     fn returns_skip_the_last_month() {

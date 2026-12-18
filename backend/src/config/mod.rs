@@ -40,7 +40,6 @@ pub struct Data {
     pub price_overlap_days: i64,
     pub stale_days: i64,
     pub price_drift_tolerance: f64,
-    pub shares_ttl_days: i64,
     pub no_data_ttl_days: i64,
 }
 
@@ -53,11 +52,25 @@ impl Data {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Actual {
-    pub months: i64,
+pub struct Momentum {
+    pub output: String,
+    pub years: i64,
+    pub formation_months: i64,
+    pub skip_months: i64,
+    pub regression_months: i64,
+    pub risk_adjusted: bool,
+    pub vol_days: i64,
+    pub min_coverage: f64,
+    pub portfolios: Vec<Portfolio>,
+}
+
+/// Una cartera del momentum: cuántas acciones y sus topes de peso.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Portfolio {
     pub top_n: i64,
-    pub alternates: i64,
-    pub trading_days_per_month: i64,
+    pub max_weight: f64,
+    pub max_sector_weight: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -87,6 +100,7 @@ pub struct Family {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Etfq {
+    pub trading_days_per_month: i64,
     pub horizons_months: Vec<i64>,
     pub min_vol: f64,
     pub risk_free_ticker: String,
@@ -173,16 +187,9 @@ pub struct Sector {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Universe {
-    pub min_cap_billions: f64,
-    pub sweep_min_cap_billions: Vec<f64>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Config {
     pub data: Data,
-    pub actual: Actual,
+    pub momentum: Momentum,
     pub tickers: Tickers,
     pub output: Output,
     pub etfq: Etfq,
@@ -193,7 +200,6 @@ pub struct Config {
     pub desviacion: Desviacion,
     pub sector: Sector,
     pub panel: Panel,
-    pub universe: Universe,
 }
 
 fn defaults_table() -> Table {
@@ -299,7 +305,7 @@ mod tests {
     fn defaults_load_and_validate() {
         let c = Config::default();
         c.validate().unwrap();
-        assert_eq!(c.actual.top_n, 4);
+        assert_eq!(c.momentum.regression_months, 36);
         assert_eq!(c.tickers.aliases["BK"], "BNY");
         assert_eq!(c.panel.portfolios.managers.len(), 12);
         assert!(!c.panel.fundamentals.metrics.is_empty());

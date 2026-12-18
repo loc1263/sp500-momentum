@@ -19,32 +19,37 @@ backend y el rendimiento, [`backend/README.md`](backend/README.md).
    (`TOP-NET-005`). Los tickers dados de baja (esperables) solo quedan en el log a nivel DEBUG y se anotan en
    `no_data_tickers`: no se vuelven a pedir hasta pasados `[data] no_data_ttl_days` días (30), ni siquiera con
    `--no-cache`.
-4. **Top actual.** Se rankean las acciones del índice por retorno de los últimos N meses (N x 21 ruedas), se eligen las
-   `top_n` y se mantienen N meses. El plazo sale de `[actual] months`.
+4. **Momentum residual.** Se bajan 5 años de precios diarios de las acciones del índice actual (lista y sector GICS del CSV del
+   Panel) y de los ETF que arman los factores: mercado = SPY menos la tasa libre (letras a 13 semanas, `^IRX`), tamaño =
+   IWM menos SPY y valor = IWD menos IWF. Con los cierres de mes, cada acción se regresa (OLS con intercepto) contra los
+   tres factores en los 36 meses que terminan en el último mes de la formación; la señal es el retorno acumulado de los
+   residuos, sin el alfa, de los meses t-12 a t-2. Se ordena por la señal en unidades de riesgo residual (residuo acumulado ÷ desviación de los residuos, `risk_adjusted`) y cada cartera de `[[momentum.portfolios]]` (10 y 20 acciones, en ese orden en la página) toma las `top_n` mejores, con un cupo de `floor(n · max_sector_weight)` acciones por
+   sector (si un sector se llena, entran las siguientes de otros), con peso
+   proporcional al inverso de la volatilidad de 60 ruedas y tope por acción y por sector; lo que supera un tope se reparte
+   y, si no se puede invertir todo, queda en caja. La señal se calcula al cierre del último mes cerrado y se opera al cierre
+   del día hábil siguiente. Calcula la cartera de hoy, no simula el pasado; el detalle formal está en
+   [`docs/modelo-momentum-residual.md`](docs/modelo-momentum-residual.md).
 5. **Caché.** Todo se guarda en SQLite. Si se vuelve a correr el mismo día se reutiliza lo descargado;
    `--no-cache` fuerza una descarga nueva, pero no repite dentro de la misma corrida lo que ya bajó (p. ej. las
-   acciones en circulación), y `topwx pipeline` lo pasa a los pasos que bajan precios (`actual` y `quant`). Las acciones en circulación cambian por trimestre, así que se
-   reutilizan hasta `[data] shares_ttl_days` días (30 por defecto) aunque sean de otro día. Si es otro día, los
+   acciones en circulación), y `topwx pipeline` lo pasa a los pasos que bajan precios (`quant`). Si es otro día, los
    precios se actualizan de forma incremental: solo se baja lo que falta desde la última descarga (tickers
    nuevos completos; un ticker que pagó dividendo o hizo split desde entonces se vuelve a bajar entero, porque su
    precio ajustado cambió). Una descarga completa solo ocurre con `--no-cache`, sin datos guardados o si se pide
    más histórico que el guardado (`history_years` mayor).
 
-### Universo y capitalización
+### Universo
 
-Por defecto compite todo el índice. Con `--large-cap` o `--min-cap-billions N` solo compiten las empresas con
-capitalización aproximada de al menos N miles de millones de US$ (10 = large-cap + mega-cap, 200 = mega-cap).
-La capitalización se aproxima con **precio de esa fecha x acciones en circulación actuales**, porque Yahoo
-no entrega la serie histórica de acciones gratis. La columna `Cap. aprox.` de las tablas es solo informativa
-cuando no se filtra.
+Compiten las acciones del S&P 500 actual (la lista del CSV del Panel, con su sector GICS). Como el momentum calcula solo la
+cartera de hoy, no hay sesgo de supervivencia que corregir; los sectores son los actuales de cada empresa.
 
 ### Limitaciones
 
-- **Capitalización aproximada.** Usa las acciones en circulación de hoy, así que la capitalización de una fecha pasada es
-  solo una aproximación.
-- **Sin costos.** No incluye comisiones, impuestos ni deslizamiento (slippage) y asume ponderación igual.
-- **Dependencias externas.** Los datos vienen de Yahoo Finance, un repositorio de GitHub y Wikipedia. Si
-  cambia el formato de alguna fuente, el script avisa en el log y sigue con lo que tenga guardado en SQLite.
+- **Factores aproximados.** Mercado, tamaño y valor se arman con ETF (SPY, IWM, IWD, IWF) y la tasa libre con las letras a 13
+  semanas (`^IRX`); no son los factores oficiales de Fama y French, pero no tienen rezago de publicación.
+- **Sector actual.** El tope por sector usa el sector GICS de hoy de cada empresa.
+- **Sin costos.** No incluye comisiones, impuestos ni deslizamiento (slippage).
+- **Dependencias externas.** Los datos vienen de Yahoo Finance y de un CSV de GitHub. Si cambia el formato de alguna fuente, el
+  comando avisa en el log y no reemplaza el resultado anterior.
 
 ## Uso
 
@@ -66,7 +71,7 @@ npm run build                           # SPA estática en frontend/dist (npm ru
 npm test                                # tests de la lógica y los componentes (vitest + jsdom)
 ```
 
-`topwx site` (módulo `src/site`) lee `output/report.json` (Top actual, ETFs, modelo por score y About), `output/evaluator.json`
+`topwx site` (módulo `src/site`) lee `output/report.json` (ETFs, modelo por score y About), `output/momentum.json` (momentum residual), `output/evaluator.json`
 (Evaluador) y `output/visor.json` (Visor), que dejan `topwx pipeline`, `topwx export`, `topwx evaluator` y `topwx visor`, y escribe en la app
 Vue un JSON por página en `frontend/public/data/` (tablas ya formateadas, gráficos SVG y números es-AR) y, en `frontend/public/`, `empresas/<TICKER>.json`
 y `evaluador.xlsx`. Si falta un JSON, esa página dice qué comando correr y el resto se genera igual. Primero hay que haber corrido
@@ -83,11 +88,11 @@ son módulos, así que el sitio no abre con `file://`: use `npm run preview` o u
 
 ```
 cd backend
-topwx pipeline                           # todo: actualiza datos, Top actual, JSON y datos del sitio (luego npm run build en frontend/)
+topwx pipeline                           # todo: actualiza datos, momentum residual, JSON y datos del sitio (luego npm run build en frontend/)
 topwx pipeline --tests          # corre antes los tests
-topwx pipeline --no-cache       # vuelve a bajar los precios del Top actual y del modelo por score
+topwx pipeline --no-cache       # vuelve a bajar los precios del modelo por score
 topwx pipeline --jobs N         # pasos a la vez (4 por defecto; 1 = uno tras otro)
-topwx pipeline --skip-actual    # omite el Top actual
+topwx pipeline --skip-momentum  # omite el momentum residual
 topwx pipeline --skip-etfq      # omite los ETFs por gestora
 topwx pipeline --skip-quant     # omite el modelo por score
 topwx pipeline --skip-evaluator # omite el evaluador de empresas
@@ -100,47 +105,34 @@ topwx pipeline --skip-site      # no genera el sitio estático al final
 
 Cada paso corre en su propio proceso y, si uno obligatorio falla, no se lanzan más (los que ya corren terminan). Al final imprime el tiempo de cada paso.
 
-Los pasos independientes corren a la vez (`--jobs`, 4 por defecto), cada uno con su propio ritmo hacia Yahoo (≈25 solicitudes por segundo); con 4 a la vez no hubo límites de Yahoo ni con `--no-cache`. Su salida se imprime entera al terminar cada paso. Dependencias: `desviacion` espera a `etfq` (lee su resultado), `evaluator` espera a `quant` (lee su OHLCV) y `export`, `site` y `prune` esperan a todos los demás. Un solo paso `actual --sweep` calcula los tres universos con una sola descarga de precios, y el historial y el JSON los escribe solo el paso `export`, para que los pasos paralelos no se pisen.
+Los pasos independientes corren a la vez (`--jobs`, 4 por defecto), cada uno con su propio ritmo hacia Yahoo (≈25 solicitudes por segundo); con 4 a la vez no hubo límites de Yahoo ni con `--no-cache`. Su salida se imprime entera al terminar cada paso. Dependencias: `desviacion` espera a `etfq` (lee su resultado), `evaluator` espera a `quant` (lee su OHLCV) y `export`, `site` y `prune` esperan a todos los demás. El historial y el JSON los escribe solo el paso `export`, para que los pasos paralelos no se pisen.
 Las excepciones son el evaluador de empresas, el visor y el canal de desviación estándar, que son pasos **opcionales**: si falla (por ejemplo por un límite de Yahoo) se avisa y el pipeline sigue, así el resto se exporta y se publica igual; el resumen lo marca como «FALLÓ (opcional, se siguió)» y el código de salida no cambia.
 
 ### Scripts sueltos
 
 ```
-topwx actual                         # Top N de hoy (plazo y top_n del config)
-topwx actual --months 6 --top-n 3    # otro plazo / otra cantidad
-topwx actual --min-cap-billions 200  # solo mega-cap
+topwx momentum                       # cartera de momentum residual de hoy (parámetros en [momentum] del config)
 topwx etfq                           # ETFs de iShares, Vanguard, SPDR, Invesco y Schwab: momentum y calidad
 topwx prune                            # borra la caché vencida y los precios fuera de la ventana
 cargo test                                    # tests del backend
 ```
 
-### Top actual (`topwx actual`)
+### Momentum residual (`topwx momentum`)
 
-Toma la lista actual del S&P 500 (con los alias de tickers),
-calcula el retorno de las últimas N x 21 ruedas y muestra las `top_n` mejores con ponderación igual.
-Usa `[actual] months` y `top_n` del `config.toml`, y acepta `--months`, `--top-n`, `--large-cap`,
-`--min-cap-billions`, `--no-cache` y `--config`. Por defecto: 3 meses y 4 acciones.
+Calcula las carteras de hoy: las mejores acciones del S&P 500 por momentum residual, ponderadas por el inverso de la volatilidad.
+Los parámetros están en `[momentum]` del `config.toml` (ventanas y volatilidad) y una cartera por `[[momentum.portfolios]]` (`top_n` y topes). Los precios salen de la
+caché de precios en disco (`[price_cache]`), que comparten el visor, el canal de desviación y los sectores: solo se baja lo que falta.
 
-Reutiliza la base `data/topwx.db`: si ya se descargaron los precios hoy, los lee de ahí y solo baja lo que
-falte; si no, descarga la ventana reciente sin tocar el histórico guardado. Cada resultado se guarda en la tabla
-`actual_picks`. El último dato de la ventana es el precio más reciente disponible, que durante la
-rueda puede ser intradía.
+Deja `output/momentum.json` y guarda cada cartera en la tabla `momentum_picks` (el historial se respalda en `history/history.json`).
+Además de las posiciones, informa:
 
-Además del Top, muestra:
+- **Cambios vs. la cartera anterior:** qué tickers entran, salen y se mantienen respecto de la última cartera guardada.
+- **Peso por sector** y la **caja**, si los topes no permiten invertir todo.
+- **Seguimiento (solo en la web):** para cada cartera guardada, el retorno ponderado desde el cierre siguiente a su señal hasta
+  la señal siguiente (o hasta hoy), comparado con el SPY. Hace falta acumular carteras (una por mes) antes de que diga algo.
 
-- **Suplentes:** los `[actual] alternates` puestos siguientes al `top_n` (4 por defecto), con el mismo criterio
-  de ranking, para evaluar el reemplazo de alguna acción del top. No tienen peso asignado y no afectan
-  la comparación con la corrida anterior. Se guardan en la tabla `actual_alternates`.
-- **Cambios vs. la corrida anterior:** qué tickers entran, salen y se mantienen respecto de la última selección
-  guardada en `actual_picks` (mismo plazo y universo).
-- **Próximo rebalanceo:** el primer inicio de mes de la grilla "cada N meses" contada desde la primera corrida
-  guardada. Es una referencia.
-- **Tickers excluidos:** los que tienen huecos de precios en la ventana no se pueden rankear y quedan listados como advertencia en la consola y en el log.
-- **Seguimiento de selecciones anteriores (solo en la web):** para cada selección guardada en `actual_picks`, el
-  retorno de ponderación igual entre el precio de cuando se eligió y el último precio disponible en la base,
-  sin pasar de los N meses que dura la tenencia. Pasado ese plazo figura como *cerrada*. Hace falta acumular selecciones (una por corrida con datos de un día nuevo) antes de que diga algo.
-
-Correr el script dos veces con los mismos datos reemplaza el resultado en lugar de duplicarlo.
+Correr el comando dos veces el mismo mes reemplaza la cartera de ese mes en lugar de duplicarla. La señal siempre es del último
+mes cerrado: el mes en curso no entra.
 
 ### Evaluador de empresas (`topwx evaluator`)
 

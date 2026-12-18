@@ -1,10 +1,10 @@
-// Proceso completo: tests (opcional) -> ETFs por gestora -> visor -> modelo por score -> Panel SP500 -> Top actual de cada universo -> canal
+// Proceso completo: tests (opcional) -> ETFs por gestora -> visor -> modelo por score -> Panel SP500 -> momentum residual -> canal
 // de desviación -> evaluador -> sectores -> exportación -> datos del sitio -> limpieza de lo viejo.
 //
 // Cada paso es un comando (`topwx <comando>`) que se ejecuta en su propio proceso. Los pasos que no dependen entre sí corren a la vez (hasta
 // `jobs`); la exportación, el sitio y la limpieza esperan a todos los demás. Si un paso obligatorio falla, no se lanzan más y se espera a los
 // que ya corren; los opcionales fallan sin cortar el pipeline.
-// Plazo y universos del Top actual salen de config.toml ([actual] months, [universe] sweep_min_cap_billions).
+// Los parámetros del momentum residual salen de config.toml ([momentum]).
 //
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-18
@@ -38,7 +38,7 @@ pub struct Options {
     pub no_cache: bool,
     pub tests: bool,
     pub jobs: usize,
-    pub skip_actual: bool,
+    pub skip_momentum: bool,
     pub skip_quant: bool,
     pub skip_evaluator: bool,
     pub skip_visor: bool,
@@ -90,10 +90,8 @@ pub fn build_steps(_cfg: &Config, o: &Options, me: &str) -> Vec<Step> {
     if !o.skip_panel {
         add(&mut steps, "panel", "Panel SP500: precios, SEC, indicadores, carteras 13F y análisis", cmd("panel", vec![]), true, &[]);
     }
-    if !o.skip_actual {
-        let mut extra = nc();
-        extra.push("--sweep".into());
-        add(&mut steps, "actual", "Top actual: índice completo y umbrales de capitalización", cmd("actual", extra), false, &[]);
+    if !o.skip_momentum {
+        add(&mut steps, "momentum", "Momentum residual: señal 12-2, quintil superior y pesos por inverso de la volatilidad", cmd("momentum", vec![]), false, &[]);
     }
     if !o.skip_desviacion {
         add(&mut steps, "desviacion", "Desviación estándar: canales del S&P 500, ETF e IPSA", cmd("desviacion", vec![]), true, &["etfq"]);
@@ -258,9 +256,9 @@ mod tests {
     #[test]
     fn the_default_pipeline_has_every_step_and_the_tail_waits_for_all() {
         let steps = build_steps(&Config::default(), &opts(), "topwx");
-        assert_eq!(ids(&steps), ["etfq", "visor", "quant", "panel", "actual", "desviacion", "evaluator", "sector", "export", "site", "prune"]);
+        assert_eq!(ids(&steps), ["etfq", "visor", "quant", "panel", "momentum", "desviacion", "evaluator", "sector", "export", "site", "prune"]);
         assert_eq!(steps.iter().filter(|s| s.optional).count(), 5);
-        assert_eq!(step(&steps, "actual").cmd, ["topwx", "actual", "--config", "c.toml", "--sweep"]);
+        assert_eq!(step(&steps, "momentum").cmd, ["topwx", "momentum", "--config", "c.toml"]);
         assert_eq!(step(&steps, "export").after.len(), 8);
         assert_eq!((step(&steps, "site").after.clone(), step(&steps, "prune").after.clone()), (vec!["export"], vec!["site"]));
         assert_eq!(steps.last().unwrap().cmd, ["topwx", "prune", "--config", "c.toml"]);
@@ -281,14 +279,13 @@ mod tests {
     fn no_cache_goes_to_the_steps_that_download_prices_and_skips_remove_steps() {
         let o = Options { no_cache: true, skip_etfq: true, skip_visor: true, skip_desviacion: true, skip_sector: true, skip_panel: true, skip_evaluator: true, skip_site: true, skip_prune: true, ..opts() };
         let steps = build_steps(&Config::default(), &o, "topwx");
-        assert_eq!(ids(&steps), ["quant", "actual", "export"]);
+        assert_eq!(ids(&steps), ["quant", "momentum", "export"]);
         assert_eq!(step(&steps, "quant").cmd, ["topwx", "quant", "--config", "c.toml", "--no-cache"]);
-        assert_eq!(step(&steps, "actual").cmd, ["topwx", "actual", "--config", "c.toml", "--no-cache", "--sweep"]);
     }
 
     #[test]
     fn tests_run_first_and_everything_waits_for_them() {
-        let o = Options { tests: true, skip_actual: true, ..opts() };
+        let o = Options { tests: true, skip_momentum: true, ..opts() };
         let steps = build_steps(&Config::default(), &o, "topwx");
         assert_eq!(steps[0], Step { id: "tests", name: "Tests".into(), cmd: vec!["cargo".into(), "test".into()], optional: false, after: vec![] });
         assert!(steps[1..].iter().filter(|s| !["site", "prune"].contains(&s.id)).all(|s| s.after.contains(&"tests")));

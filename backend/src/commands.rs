@@ -8,13 +8,13 @@ use std::path::Path;
 use anyhow::{bail, Result};
 use topwx::cli::{self, flag, value, Flags, Opt, Parsed};
 use topwx::config::{self, Config};
-use topwx::{actual, cleanup, console, desviacion, errs, etfq, evaluator, grafo, history, logx, market, panel, pipeline, quant, report, sector, site, visor, yahoo};
+use topwx::{cleanup, console, desviacion, errs, etfq, evaluator, grafo, history, logx, momentum, panel, pipeline, quant, report, sector, site, visor, yahoo};
 
-pub const NAMES: &[&str] = &["actual", "etfq", "quant", "evaluator", "visor", "desviacion", "sector", "panel", "export", "site", "grafo", "prune", "pipeline"];
+pub const NAMES: &[&str] = &["momentum", "etfq", "quant", "evaluator", "visor", "desviacion", "sector", "panel", "export", "site", "grafo", "prune", "pipeline"];
 
 pub async fn run(name: &str, args: &[String]) -> Result<()> {
     match name {
-        "actual" => run_actual(args).await,
+        "momentum" => run_momentum(args).await,
         "etfq" => run_etfq(args).await,
         "quant" => run_quant(args).await,
         "evaluator" => run_evaluator(args).await,
@@ -76,27 +76,12 @@ async fn new_yahoo(cfg: &Config) -> Result<rohoo::Client> {
     Ok(yahoo::new(&cfg.data.user_agent).await?)
 }
 
-async fn run_actual(args: &[String]) -> Result<()> {
-    const OPTS: &[Opt] = &[
-        flag("no-cache", "Ignora lo descargado hoy y vuelve a descargar"),
-        value("months", "Plazo en meses (default: [actual] months del config)"),
-        value("top-n", "Cantidad de acciones (default: [actual] top_n del config)"),
-        flag("large-cap", "Solo large-cap + mega-cap (config [universe] min_cap_billions)"),
-        value("min-cap-billions", "Como --large-cap con otro umbral de capitalización (miles de millones de US$)"),
-        flag("sweep", "Corre todos los universos de [universe] sweep_min_cap_billions con una sola descarga de precios"),
-    ];
-    let Some(f) = parse("actual", "Top N actual del S&P 500", OPTS, args)? else { return Ok(()) };
+async fn run_momentum(args: &[String]) -> Result<()> {
+    let Some(f) = parse("momentum", "Momentum residual del S&P 500: señal t-12 a t-2 sobre residuos de factores, quintil superior y ponderación por inverso de la volatilidad", &[], args)? else { return Ok(()) };
     f.no_args()?;
     let cfg = start(&f.config())?;
     let y = new_yahoo(&cfg).await?;
-    let months = f.get::<i64>("months")?.filter(|m| *m != 0).unwrap_or(cfg.actual.months);
-    let top_n = f.get::<usize>("top-n")?.filter(|n| *n != 0).unwrap_or(cfg.actual.top_n as usize);
-    let (cap, _) = market::explicit_min_cap(&cfg, f.flag("large-cap"), f.get::<f64>("min-cap-billions")?);
-    if f.flag("sweep") {
-        actual::run_sweep(&cfg, y, months, top_n, &cfg.universe.sweep_min_cap_billions, !f.flag("no-cache")).await?;
-    } else {
-        actual::run(&cfg, y, months, top_n, cap, !f.flag("no-cache")).await?;
-    }
+    momentum::run(&cfg, y).await?;
     export_standalone(&cfg)?;
     Ok(())
 }
@@ -206,10 +191,11 @@ fn run_export(args: &[String]) -> Result<()> {
 fn run_site(args: &[String]) -> Result<()> {
     const OPTS: &[Opt] = &[
         value("visor", "JSON del Visor (default: [visor] output del config)"),
-        value("report", "JSON del reporte: Top actual, ETFs y About (default: [output] report_json del config)"),
+        value("report", "JSON del reporte: ETFs, modelo por score y About (default: [output] report_json del config)"),
         value("evaluator", "JSON del evaluador (default: [evaluator] output del config)"),
         value("desviacion", "Carpeta del canal de desviación estándar (default: [desviacion] output_dir del config)"),
         value("sector", "JSON de Sectores (default: [sector] output del config)"),
+        value("momentum", "JSON del momentum residual (default: [momentum] output del config)"),
         value("panel", "Carpeta con los JSON del Panel SP500 (default: [panel] output_dir del config, subcarpeta web)"),
         value("out", "App Vue (Vite) donde se escriben los datos (public/data y public) (default ../frontend)"),
     ];
@@ -223,6 +209,7 @@ fn run_site(args: &[String]) -> Result<()> {
         evaluator: or("evaluator", cfg.evaluator.output.clone()),
         desviacion: or("desviacion", cfg.desviacion.output_dir.clone()),
         sector: or("sector", cfg.sector.output.clone()),
+        momentum: or("momentum", cfg.momentum.output.clone()),
         panel: or("panel", Path::new(&cfg.panel.output_dir).join(panel::DIR_WEB).to_string_lossy().into_owned()),
     };
     let out = or("out", "../frontend".into());
@@ -262,7 +249,7 @@ fn run_pipeline(args: &[String]) -> Result<()> {
         flag("no-cache", "Vuelve a descargar todo en lugar de actualizar"),
         flag("tests", "Corre los tests antes del pipeline"),
         value("jobs", "Pasos que corren a la vez (default 4; 1 = uno tras otro). Cada paso mantiene su propio ritmo hacia Yahoo"),
-        flag("skip-actual", "Omite el Top actual"),
+        flag("skip-momentum", "Omite el momentum residual"),
         flag("skip-etfq", "Omite los ETFs por gestora"),
         flag("skip-quant", "Omite el modelo por score (scores y Markowitz)"),
         flag("skip-evaluator", "Omite el evaluador de empresas"),
@@ -273,7 +260,7 @@ fn run_pipeline(args: &[String]) -> Result<()> {
         flag("skip-site", "Omite la generación de los datos del sitio"),
         flag("skip-prune", "Omite la limpieza final de datos y reportes viejos"),
     ];
-    let Some(f) = parse("pipeline", "Proceso completo: Top actual, ETFs, modelo por score, evaluador, visor, desviación, sectores, panel, exportación, sitio y limpieza", OPTS, args)? else { return Ok(()) };
+    let Some(f) = parse("pipeline", "Proceso completo: momentum residual, ETFs, modelo por score, evaluador, visor, desviación, sectores, panel, exportación, sitio y limpieza", OPTS, args)? else { return Ok(()) };
     f.no_args()?;
     let cfg = open(&f.config(), false)?;
     let o = pipeline::Options {
@@ -281,7 +268,7 @@ fn run_pipeline(args: &[String]) -> Result<()> {
         no_cache: f.flag("no-cache"),
         tests: f.flag("tests"),
         jobs: f.get::<usize>("jobs")?.unwrap_or(pipeline::DEFAULT_JOBS).max(1),
-        skip_actual: f.flag("skip-actual"),
+        skip_momentum: f.flag("skip-momentum"),
         skip_etfq: f.flag("skip-etfq"),
         skip_quant: f.flag("skip-quant"),
         skip_evaluator: f.flag("skip-evaluator"),

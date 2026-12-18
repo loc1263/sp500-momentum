@@ -11,9 +11,9 @@ estático. Además rankea ETFs y acciones con un modelo por score, para EE. UU.
 
 ## Qué incluye
 
-La barra de pestañas tiene nueve grupos: **Momentum** (Top actual), **ETFs**, **Acciones por score**, **Análisis fundamental** (Evaluador de empresas), **Visor**, **Sectores**, **Panel SP500**, **Desviación estándar** y **Grafo**.
+La barra de pestañas tiene nueve grupos: **Momentum** (Momentum residual), **ETFs**, **Acciones por score**, **Análisis fundamental** (Evaluador de empresas), **Visor**, **Sectores**, **Panel SP500**, **Desviación estándar** y **Grafo**.
 
-- **Top actual**: las N acciones líderes hoy, con suplentes, cambios y próximo rebalanceo.
+- **Momentum residual**: las carteras de hoy, de 10 y de 20 acciones (dos tablas) (las mejores del S&P 500 por retorno 12-2 sobre residuos de mercado, tamaño y valor, ponderadas por el inverso de la volatilidad), con cambios, peso por sector y seguimiento.
 - **ETFs por gestora**: los ETFs de iShares, Vanguard, SPDR, Invesco y Schwab, con momentum y calidad (costo y tamaño).
 - **Modelo por score (EEUU)**: score de momentum, de salud financiera y técnico para cada acción del S&P 500, y Markowitz sobre las mejores.
 - **Evaluador de empresas**: análisis fundamental propio de cada acción del S&P 500 (rentabilidad, crecimiento, caja, deuda, valoración, tendencia y comparación con competidores), con un veredicto por categoría. Es independiente de los scores.
@@ -61,7 +61,7 @@ Para el sitio estático final: `npm run build` (queda en `frontend/dist`) y `npm
 
 | Síntoma | Solución |
 |---|---|
-| Una página dice «No se pudo cargar el JSON...» o «Sin Top actual» | Falta el paso 1: ejecute `cargo run --release -- pipeline` en `backend/` y vuelva a generar el sitio |
+| Una página dice «No se pudo cargar el JSON...» o «Sin momentum residual» | Falta el paso 1: ejecute `cargo run --release -- pipeline` en `backend/` y vuelva a generar el sitio |
 | El navegador no abre `localhost` | Use `http://127.0.0.1:4321` o elija otro puerto con `npm run dev -- --port 3000` |
 | Errores `TOP-NET-...` durante la descarga | Suelen ser límites de Yahoo Finance o de red; reintente más tarde |
 

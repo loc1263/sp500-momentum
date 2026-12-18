@@ -25,15 +25,38 @@ stale_days = 30
 # Diferencia relativa en el solape a partir de la cual un ticker se vuelve a bajar completo
 price_drift_tolerance = 0.0001
 
-[actual]
-# Top actual: el ranking mira N meses hacia atrás y se rebalancea cada N meses. Se puede cambiar por corrida con --months N
-months = 3
-# Cantidad de tickers del Top (ponderación igual)
-top_n = 4
-# Suplentes del Top actual: cuántos puestos posteriores al top_n se muestran como reemplazo posible (0 = ninguno)
-alternates = 4
-# Ruedas bursátiles por mes (para convertir meses en ventana de ranking)
-trading_days_per_month = 21
+[momentum]
+# Momentum residual del S&P 500 (topwx momentum): señal t-12 a t-2 sobre los residuos de una regresión de 36 meses contra
+# los factores de mercado, tamaño y valor (aproximados con los ETF SPY, IWM, IWD e IWF y las letras a 13 semanas ^IRX).
+# Cada cartera toma las mejores acciones por señal, ponderadas por el inverso de la volatilidad, con tope por acción y por sector.
+output = "output/momentum.json"
+# Años de precios diarios que se bajan (la regresión y la formación usan unos 4)
+years = 5
+# Meses de la ventana de la señal contados hasta el rebalanceo, y meses recientes que se omiten: 12 y 1 dan «t-12 a t-2»
+formation_months = 12
+skip_months = 1
+# Meses de la regresión contra los factores
+regression_months = 36
+# Ordena por la señal en unidades de riesgo residual (residuo acumulado / (desviación de los residuos x raíz de los meses)): a igual
+# retorno extra, gana la acción menos ruidosa. false ordena por el residuo acumulado a secas
+risk_adjusted = true
+# Ruedas con que se mide la volatilidad realizada de cada acción
+vol_days = 60
+# Fracción mínima de las acciones del índice que debe tener señal
+min_coverage = 0.8
+
+# Carteras que se calculan con la misma señal; la página las muestra en este orden, una tabla debajo de la otra.
+# top_n: acciones de la cartera. max_weight: tope de peso por acción (top_n x max_weight debe sumar al menos 1).
+# max_sector_weight: tope de peso por sector; además un sector aporta a lo sumo floor(top_n x max_sector_weight) acciones.
+[[momentum.portfolios]]
+top_n = 10
+max_weight = 0.15
+max_sector_weight = 0.30
+
+[[momentum.portfolios]]
+top_n = 20
+max_weight = 0.08
+max_sector_weight = 0.25
 
 [tickers.aliases]
 # Símbolo viejo = símbolo actual en Yahoo. Las tablas de Wikipedia usan símbolos distintos
@@ -45,26 +68,20 @@ EQR = "VMRK"
 PSKY = "SKYD"
 SATS = "ECHO"
 
-[universe]
-# Con --large-cap solo se consideran empresas con capitalización >= este valor (miles de millones de US$).
-# Large-cap + mega-cap: >= 10. Capitalización aproximada = precio de la fecha × acciones en circulación actuales.
-min_cap_billions = 10
-# Universos del Top actual que corre el pipeline:
-# 0 = índice completo, 10 = large-cap + mega-cap, 200 = mega-cap.
-sweep_min_cap_billions = [0, 10, 200]
-
 [output]
 # Log único (nivel DEBUG): cada corrida se agrega al final y se borra lo de más de log_days días
 log_dir = "log"
 log_file = "topwx.log"
 console_log = "topwx_console.log"
 log_days = 7
-# JSON con los resultados del día (Top actual, ETFs y modelo por score); lo lee topwx site
+# JSON con los resultados del día (ETFs y modelo por score); lo lee topwx site
 report_json = "output/report.json"
-# Historial del Top actual y de ETFs (se versiona en git). La base SQLite es solo caché: si no tiene historial, se restaura de aquí
+# Historial de las carteras de momentum y de ETFs (se versiona en git). La base SQLite es solo caché: si no tiene historial, se restaura de aquí
 history_file = "history/history.json"
 
 [etfq]
+# Ruedas bursátiles por mes (para convertir meses en ventana)
+trading_days_per_month = 21
 # ETFs por gestora (topwx etfq): momentum y calidad (TER y AUM). Todo viene de Yahoo Finance.
 # Score de momentum: plazos en meses, referencia libre de riesgo (se resta al retorno) y volatilidad anual mínima (por debajo,
 # el ETF es de tipo efectivo y no rankea)

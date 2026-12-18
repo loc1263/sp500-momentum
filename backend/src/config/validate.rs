@@ -74,16 +74,41 @@ impl Config {
         p.at_least0("data", "price_overlap_days", d.price_overlap_days as f64);
         p.at_least0("data", "stale_days", d.stale_days as f64);
         p.at_least0("data", "price_drift_tolerance", d.price_drift_tolerance);
-        p.at_least0("data", "shares_ttl_days", d.shares_ttl_days as f64);
         p.at_least0("data", "no_data_ttl_days", d.no_data_ttl_days as f64);
 
-        let a = &self.actual;
-        p.positive("actual", "months", a.months as f64);
-        p.positive("actual", "top_n", a.top_n as f64);
-        p.at_least0("actual", "alternates", a.alternates as f64);
-        p.positive("actual", "trading_days_per_month", a.trading_days_per_month as f64);
+        let m = &self.momentum;
+        p.positive("momentum", "years", m.years as f64);
+        p.positive("momentum", "formation_months", m.formation_months as f64);
+        p.positive("momentum", "skip_months", m.skip_months as f64);
+        p.positive("momentum", "regression_months", m.regression_months as f64);
+        p.positive("momentum", "vol_days", m.vol_days as f64);
+        p.fraction("momentum", "min_coverage", m.min_coverage);
+        if m.skip_months >= m.formation_months {
+            p.add("momentum", "skip_months", "debe ser menor que formation_months", m.skip_months);
+        }
+        if m.regression_months + 1 < m.formation_months {
+            p.add("momentum", "regression_months", "no puede ser menor que la formación", m.regression_months);
+        }
+        if (m.years * 12) < m.regression_months + 3 {
+            p.add("momentum", "years", "no alcanza para regression_months más los meses de la formación", m.years);
+        }
+        if m.portfolios.is_empty() {
+            p.add("momentum", "portfolios", "debe tener al menos una cartera", m.portfolios.len());
+        }
+        for (i, c) in m.portfolios.iter().enumerate() {
+            p.positive("momentum.portfolios", "top_n", c.top_n as f64);
+            p.fraction("momentum.portfolios", "max_weight", c.max_weight);
+            p.fraction("momentum.portfolios", "max_sector_weight", c.max_sector_weight);
+            if c.top_n as f64 * c.max_weight < 1.0 - 1e-9 {
+                p.add("momentum.portfolios", "max_weight", "top_n x max_weight no alcanza a invertir todo", c.max_weight);
+            }
+            if m.portfolios[..i].iter().any(|o| o.top_n == c.top_n) {
+                p.add("momentum.portfolios", "top_n", "no puede repetirse entre carteras", c.top_n);
+            }
+        }
 
         let e = &self.etfq;
+        p.positive("etfq", "trading_days_per_month", e.trading_days_per_month as f64);
         if e.horizons_months.is_empty() {
             p.add("etfq", "horizons_months", "debe tener al menos un plazo", &e.horizons_months);
         }
@@ -150,11 +175,6 @@ impl Config {
         p.fraction("sector", "min_coverage", sc.min_coverage);
 
         self.validate_panel(&mut p);
-
-        p.at_least0("universe", "min_cap_billions", self.universe.min_cap_billions);
-        for l in &self.universe.sweep_min_cap_billions {
-            p.at_least0("universe", "sweep_min_cap_billions", *l);
-        }
 
         if p.0.is_empty() {
             return Ok(());

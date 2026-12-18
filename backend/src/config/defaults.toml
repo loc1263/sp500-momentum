@@ -17,14 +17,27 @@ shares_workers = 8
 price_overlap_days = 7
 stale_days = 30
 price_drift_tolerance = 0.0001
-shares_ttl_days = 30
 no_data_ttl_days = 30
 
-[actual]
-months = 3
-top_n = 4
-alternates = 4
-trading_days_per_month = 21
+[momentum]
+output = "output/momentum.json"
+years = 5
+formation_months = 12
+skip_months = 1
+regression_months = 36
+risk_adjusted = true
+vol_days = 60
+min_coverage = 0.8
+
+[[momentum.portfolios]]
+top_n = 10
+max_weight = 0.15
+max_sector_weight = 0.30
+
+[[momentum.portfolios]]
+top_n = 20
+max_weight = 0.08
+max_sector_weight = 0.25
 
 [tickers.aliases]
 BK = "BNY"
@@ -43,6 +56,7 @@ report_json = "output/report.json"
 history_file = "history/history.json"
 
 [etfq]
+trading_days_per_month = 21
 horizons_months = [3, 6, 12]
 min_vol = 0.01
 risk_free_ticker = "VUSB"
@@ -110,7 +124,3 @@ years = 5
 lookback = 12
 top = 4
 min_coverage = 0.5
-
-[universe]
-min_cap_billions = 10.0
-sweep_min_cap_billions = [0.0, 10.0, 200.0]

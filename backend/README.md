@@ -15,7 +15,7 @@ Desde esta carpeta (las rutas del `config.toml` son relativas a ella):
 
 ```
 cargo build --release                  # target/release/topwx (target/ está ignorada por git)
-./target/release/topwx pipeline        # todo: Top actual, ETFs, modelo por score, evaluador, JSON, sitio estático y limpieza
+./target/release/topwx pipeline        # todo: momentum residual, ETFs, modelo por score, evaluador, JSON, sitio estático y limpieza
 ```
 
 o sin compilar aparte: `cargo run --release -- pipeline`.
@@ -23,7 +23,7 @@ o sin compilar aparte: `cargo run --release -- pipeline`.
 | Comando | Opciones |
 |---|---|
 | `topwx pipeline` | `[--no-cache] [--tests] [--jobs N] [--skip-...]` |
-| `topwx actual` | `[--months N] [--top-n N] [--large-cap] [--min-cap-billions N] [--sweep] [--no-cache]` |
+| `topwx momentum` | |
 | `topwx etfq` | `[--top-n N]` |
 | `topwx quant` | `[--no-cache]` |
 | `topwx evaluator` | |
@@ -48,13 +48,12 @@ en git vive en `backend/history/`: el historial (`history.json`).
 src/main.rs, commands.rs, cli.rs  punto de entrada: los comandos y sus opciones
 src/config/       config.toml tipado (claves desconocidas = TOP-CFG-004) y los valores por defecto (defaults.toml, panel.toml)
 src/errs.rs       catálogo de códigos TOP-XXX-NNN
-src/logx.rs       log a archivo y a consola, y tablas de texto; console.rs, resumen del Top actual y de cada etapa del Panel
+src/logx.rs       log a archivo y a consola, y tablas de texto; console.rs, resumen del momentum y de cada etapa del Panel
 src/db.rs         SQLite: migraciones (PRAGMA user_version) y metadatos de caché
 src/repo/         todo el SQL del proyecto
 src/yahoo.rs      rohoo con ritmo de requests, reintentos ante rate limit y clasificación de errores
-src/market/       composición del S&P 500 (CSV + Wikipedia), precios, acciones en circulación y universos
-src/engine.rs     matriz de precios con ventanas y ranking por retorno
-src/actual/       Top actual y rotación
+src/market/       composición del S&P 500 (CSV + Wikipedia) y precios
+src/momentum/     momentum residual: factores con ETF, señal 12-2 sobre residuos, pesos por inverso de la volatilidad y seguimiento
 src/etf.rs        score de momentum ajustado por riesgo de un ETF (lo usa etfq)
 src/etfq/         ETFs de iShares, Vanguard, SPDR, Invesco y Schwab: momentum y calidad (TER y AUM)
 src/quant/        scores de momentum, salud y técnico, Markowitz (puntos interiores) y el JSON del modelo
@@ -64,17 +63,17 @@ src/sector.rs     sectores: señal de rotación mensual y seguimiento de tendenc
 src/panel/        Panel SP500: precios, fundamentales de la SEC, indicadores, carteras 13F y análisis (screening, riesgo, JSON del sitio)
 src/visor/        visor: rendimientos, riesgo y comparación contra SPY de acciones grandes y ETFs (propio, solo usa rohoo)
 src/grafo/        grafo de empresas tecnológicas: extractores de la SEC (10-K, 13F, 8-K), validación de calidad y unión de fuentes
-src/report.rs     el JSON de datos (Top actual, ETFs y modelo por score)
-src/site/         datos del sitio (un JSON por página para la app Vue de ../frontend): Visor, Top actual, ETFs, Quant, Evaluador, Sectores, Panel SP500 y About
+src/report.rs     el JSON de datos (ETFs y modelo por score)
+src/site/         datos del sitio (un JSON por página para la app Vue de ../frontend): Visor, Momentum, ETFs, Quant, Evaluador, Sectores, Panel SP500 y About
 src/xlsx.rs       escritor mínimo de archivos .xlsx (colores y formatos de número); lo usa el sitio
-src/history.rs    historial del Top actual y de ETFs en JSON versionado (la base SQLite es solo caché)
+src/history.rs    historial de las carteras de momentum y de ETFs en JSON versionado (la base SQLite es solo caché)
 src/cleanup.rs    limpieza de caché vencida y precios fuera de la ventana
 src/pipeline.rs   el pipeline completo
 ```
 
 ## Detalles de diseño
 
-- **Sin reportes HTML.** El sitio los reemplaza; `output/` solo guarda los JSON de datos. El Top actual imprime por consola las notas de rotación.
+- **Sin reportes HTML.** El sitio los reemplaza; `output/` solo guarda los JSON de datos. El momentum imprime por consola su cartera y los cambios.
 - **Descargas.** rohoo pide cada ticker por separado: precios con `chart_range` ajustado por splits y dividendos, acciones en
   circulación por cotizaciones en lote (con `info` de respaldo) y datos financieros por `info` + `fundamentals_timeseries`.
   Las requests salen a ≈25 por segundo como máximo y, ante rate limit, rohoo reintenta esperando 10, 20 y 40 s
