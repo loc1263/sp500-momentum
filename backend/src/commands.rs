@@ -54,7 +54,7 @@ fn open(path: &str, restore: bool) -> Result<Config> {
     });
     log::debug!("Comando: topwx {}", std::env::args().skip(1).collect::<Vec<_>>().join(" "));
     if existed {
-        log::info!("Configuración cargada desde {path}");
+        log::debug!("Configuración cargada desde {path}");
     } else {
         log::warn!("{}", errs::CFG_MISSING.msg(format!("No existe {path}, uso valores por defecto")));
     }

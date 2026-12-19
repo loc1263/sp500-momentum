@@ -17,7 +17,6 @@ use std::time::{Duration, Instant};
 use crate::config::Config;
 use crate::logx;
 
-const SECTION_WIDTH: usize = 78;
 pub const DEFAULT_JOBS: usize = 4;
 /// Variable que los pasos leen para no escribir el JSON ni el historial: lo hace el paso «export».
 pub const NO_EXPORT_ENV: &str = "TOPWX_SIN_EXPORT";
@@ -133,6 +132,9 @@ fn run_step(s: &Step, capture: bool) -> (i32, String) {
         };
     }
     c.env(logx::NO_MIRROR_ENV, "1").stdin(Stdio::null());
+    if logx::color_enabled() {
+        c.env(logx::FORCE_COLOR_ENV, "1");
+    }
     let spawned = std::io::pipe().and_then(|(mut rd, wr)| {
         c.stdout(wr.try_clone()?).stderr(wr);
         let mut child = c.spawn()?;
@@ -171,11 +173,9 @@ pub fn run(cfg: &Config, o: &Options, me: &str) -> i32 {
                 launched[i] = true;
                 running += 1;
                 if jobs == 1 {
-                    logx::out("");
-                    logx::banner(&format!("[{}/{n}] {}", finished + 1, steps[i].name), SECTION_WIDTH);
-                    logx::out("");
+                    logx::section(&format!("[{}/{n}] {}", finished + 1, steps[i].name));
                 } else {
-                    logx::out(&format!("Inicia: {}", steps[i].name));
+                    logx::out(&logx::paint(&format!("▶ {}", steps[i].name), logx::DIM));
                 }
                 let (step, tx) = (steps[i].clone(), tx.clone());
                 std::thread::spawn(move || {
@@ -192,9 +192,7 @@ pub fn run(cfg: &Config, o: &Options, me: &str) -> i32 {
         running -= 1;
         finished += 1;
         if jobs > 1 {
-            logx::out("");
-            logx::banner(&format!("[{finished}/{n}] {} ({})", steps[i].name, minutes_seconds(took)), SECTION_WIDTH);
-            logx::out("");
+            logx::section(&format!("[{finished}/{n}] {} · {}", steps[i].name, minutes_seconds(took)));
             for l in out.lines() {
                 logx::out(l);
             }
@@ -210,9 +208,7 @@ pub fn run(cfg: &Config, o: &Options, me: &str) -> i32 {
         results[i] = Some(Outcome { code, took });
     }
 
-    logx::out("");
-    logx::banner("RESUMEN", SECTION_WIDTH);
-    logx::out("");
+    logx::section("RESUMEN");
     let mut failed = false;
     let rows: Vec<Vec<String>> = steps
         .iter()
@@ -220,14 +216,14 @@ pub fn run(cfg: &Config, o: &Options, me: &str) -> i32 {
         .map(|(s, r)| match r {
             Some(r) => {
                 let state = match (r.code != 0, s.optional) {
-                    (true, true) => "FALLÓ (opcional, se siguió)",
+                    (true, true) => logx::paint("FALLÓ (opcional, se siguió)", logx::WARN),
                     (true, false) => {
                         failed = true;
-                        "FALLÓ"
+                        logx::paint("FALLÓ", logx::ERROR)
                     }
-                    _ => "OK",
+                    _ => logx::paint("OK", logx::OK),
                 };
-                vec![s.name.clone(), state.to_string(), format!("{:.0}", r.took.as_secs_f64())]
+                vec![s.name.clone(), state, format!("{:.0}", r.took.as_secs_f64())]
             }
             None => vec![s.name.clone(), "omitido".to_string(), "-".to_string()],
         })

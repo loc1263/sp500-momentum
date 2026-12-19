@@ -262,7 +262,7 @@ fn optional(v: Option<f64>, scale: f64, decimals: usize, suffix: &str) -> String
 }
 
 fn present(p: &Payload, top_n: usize) {
-    logx::banner(&format!("ETFS POR GESTORA - momentum y calidad ({} rankeados)", p.rows.len()), 100);
+    logx::title(&format!("ETFs por gestora · momentum y calidad ({} rankeados)", p.rows.len()));
     logx::out(&format!("Datos al cierre del {}", p.as_of));
     let parts: Vec<String> = p.issuers.iter().map(|i| format!("{} {}", i.name, i.funds)).collect();
     logx::out(&format!("ETFs listados: {}", parts.join(" | ")));

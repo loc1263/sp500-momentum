@@ -4,12 +4,13 @@
 // Fecha: 2026-12-18
 
 use std::fs::{File, OpenOptions};
-use std::io::Write;
+use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use chrono::Local;
 use log::{Level, LevelFilter, Log, Metadata, Record};
+use owo_colors::{OwoColorize, Style};
 
 #[derive(Debug, Clone, Default)]
 pub struct Options {
@@ -28,6 +29,55 @@ static LOGGER: OnceLock<Logger> = OnceLock::new();
 
 /// Los pasos en paralelo no escriben el espejo de la consola: lo escribe el pipeline, paso por paso y sin mezclar líneas.
 pub const NO_MIRROR_ENV: &str = "TOPWX_SIN_ESPEJO";
+
+/// El pipeline lo pone en los pasos que captura para que también pinten sus líneas (su salida no es una terminal).
+pub const FORCE_COLOR_ENV: &str = "TOPWX_COLOR";
+
+pub const DIM: Style = Style::new().dimmed();
+pub const TITLE: Style = Style::new().bold().cyan();
+pub const SECTION: Style = Style::new().bold().blue();
+pub const HEADER: Style = Style::new().bold();
+pub const OK: Style = Style::new().green();
+pub const WARN: Style = Style::new().bold().yellow();
+pub const ERROR: Style = Style::new().bold().red();
+
+/// Hay color si el proceso lo fuerza (paso capturado), o si la salida es una terminal y no está NO_COLOR.
+pub fn color_enabled() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| {
+        if std::env::var_os("NO_COLOR").is_some() {
+            return false;
+        }
+        std::env::var_os(FORCE_COLOR_ENV).is_some() || (std::io::stdout().is_terminal() && std::io::stderr().is_terminal())
+    })
+}
+
+/// Aplica el estilo solo cuando hay color.
+pub fn paint(text: &str, style: Style) -> String {
+    if color_enabled() {
+        text.style(style).to_string()
+    } else {
+        text.to_string()
+    }
+}
+
+/// Quita las secuencias de color (`ESC [ ... m`), para medir anchos y para el espejo de la consola.
+pub fn strip_ansi(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut it = s.chars();
+    while let Some(c) = it.next() {
+        if c == '' {
+            for n in it.by_ref() {
+                if n.is_ascii_alphabetic() {
+                    break;
+                }
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
 
 fn stamp() -> String {
     Local::now().format("%Y-%m-%d %H:%M:%S").to_string()
@@ -50,13 +100,21 @@ impl Log for Logger {
             let _ = writeln!(f, "{} [{tag}] {text}", stamp());
         }
         if r.level() <= Level::Info {
-            let line = match r.level() {
-                Level::Info => format!("{} {text}", Local::now().format("%H:%M:%S")),
-                _ => format!("{} [{tag}] {text}", Local::now().format("%H:%M:%S")),
+            let clock = Local::now().format("%H:%M:%S");
+            let (prefix, shown) = match r.level() {
+                Level::Info => (format!("{clock} "), paint(&format!("{clock} "), DIM)),
+                l => {
+                    let style = if l == Level::Error { ERROR } else { WARN };
+                    (format!("{clock} [{tag}] "), format!("{}{}", paint(&format!("{clock} "), DIM), paint(&format!("[{tag}] "), style)))
+                }
             };
-            eprintln!("{line}");
+            // Las líneas siguientes de un mismo registro (tablas de detalle) se alinean bajo el texto, sin repetir hora ni etiqueta.
+            let pad = " ".repeat(prefix.chars().count());
+            let join = |first: &str| text.lines().enumerate().map(|(i, l)| if i == 0 { format!("{first}{l}") } else { format!("{pad}{l}") }).collect::<Vec<_>>().join("
+");
+            eprintln!("{}", join(&shown));
             if let Some(f) = self.console.lock().expect("log").as_mut() {
-                let _ = writeln!(f, "{line}");
+                let _ = writeln!(f, "{}", join(&prefix));
             }
         }
     }
@@ -106,20 +164,31 @@ pub fn out(text: &str) {
     println!("{text}");
     if let Some(l) = LOGGER.get() {
         if let Some(f) = l.console.lock().expect("log").as_mut() {
-            let _ = writeln!(f, "{text}");
+            let _ = writeln!(f, "{}", strip_ansi(text));
         }
     }
 }
 
-pub fn banner(text: &str, width: usize) {
-    let rule = "=".repeat(width);
-    out(&rule);
-    out(text);
-    out(&rule);
+/// Ancho de las líneas de sección.
+const SECTION_WIDTH: usize = 78;
+
+/// Título de un bloque de resultados: línea en blanco, el texto y un subrayado de su largo.
+pub fn title(text: &str) {
+    out("");
+    out(&paint(text, TITLE));
+    out(&paint(&"─".repeat(visible_len(text)), DIM));
+}
+
+/// Encabezado de una sección grande (paso del pipeline, resumen): una sola línea de ancho fijo.
+pub fn section(text: &str) {
+    out("");
+    let head = format!("━━ {text} ");
+    let fill = SECTION_WIDTH.saturating_sub(visible_len(&head));
+    out(&paint(&format!("{head}{}", "━".repeat(fill.max(2))), SECTION));
 }
 
 fn visible_len(s: &str) -> usize {
-    s.chars().count()
+    strip_ansi(s).chars().count()
 }
 
 /// Tabla de texto: las columnas desde `right_from` se alinean a la derecha.
@@ -152,8 +221,12 @@ pub fn table_lines(headers: &[String], rows: &[Vec<String>], right_from: usize) 
 }
 
 pub fn table(headers: &[String], rows: &[Vec<String>], right_from: usize) {
-    for l in table_lines(headers, rows, right_from) {
-        out(&l);
+    for (i, l) in table_lines(headers, rows, right_from).into_iter().enumerate() {
+        match i {
+            0 => out(&paint(&l, HEADER)),
+            1 => out(&paint(&l, DIM)),
+            _ => out(&l),
+        }
     }
 }
 
@@ -162,11 +235,11 @@ pub fn warn_table(headers: &[&str], rows: &[Vec<String>], title: &str) {
     if rows.is_empty() {
         return;
     }
-    log::warn!("{title}");
     let h: Vec<String> = headers.iter().map(|s| s.to_string()).collect();
-    for l in table_lines(&h, rows, headers.len()) {
-        log::warn!("  {l}");
-    }
+    let detail: Vec<String> = table_lines(&h, rows, headers.len()).iter().map(|l| format!("  {l}")).collect();
+    log::warn!("{title}
+{}", detail.join("
+"));
 }
 
 #[cfg(test)]
@@ -181,6 +254,13 @@ mod tests {
         assert_eq!(l[0], "Ticker   Ret");
         assert_eq!(l[2], "AAPL    12.5");
         assert_eq!(l[3], "MSFT     3.0");
+    }
+
+    #[test]
+    fn strip_ansi_removes_color_codes_and_widths_ignore_them() {
+        let c = "[32mOK[0m";
+        assert_eq!(strip_ansi(c), "OK");
+        assert_eq!(visible_len(c), 2);
     }
 
     #[test]

@@ -6,13 +6,12 @@
 use crate::momentum::Payload;
 use crate::{logx, numfmt};
 
-const BANNER_WIDTH: usize = 70;
 /// Filas de la cartera que se imprimen por consola.
 const TABLA_MAX: usize = 25;
 
 pub fn momentum(p: &Payload) {
     for c in &p.carteras {
-        logx::banner(&format!("MOMENTUM RESIDUAL S&P 500 - {} acciones", c.acciones), BANNER_WIDTH);
+        logx::title(&format!("Momentum residual S&P 500 · {} acciones", c.acciones));
         logx::out(&format!(
             "Señal al cierre del {} (operación al cierre del {}); {} de {} acciones con señal",
             p.fecha_senal, p.fecha_operacion, p.universo.con_senal, p.universo.indice
@@ -55,7 +54,7 @@ pub fn momentum(p: &Payload) {
 pub fn etapa(title: &str, detalle: &[String]) {
     const ARROW: &str = " → ";
     const NOTE_TAG: &str = "  · ";
-    logx::banner(title, BANNER_WIDTH);
+    logx::title(title);
     let (mut rows, mut notes): (Vec<Vec<String>>, Vec<&String>) = (vec![], vec![]);
     for d in detalle {
         let Some((left, file)) = d.split_once(ARROW) else {
