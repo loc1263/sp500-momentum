@@ -62,6 +62,19 @@ pub struct Momentum {
     pub vol_days: i64,
     pub min_coverage: f64,
     pub portfolios: Vec<Portfolio>,
+    pub tracking: Tracking,
+}
+
+/// Seguimiento en el tiempo de una de las carteras: se arma el primer día, se revisa cada `review_days` y tiene un stop de pérdida.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Tracking {
+    /// Cartera que se sigue, por su `top_n`.
+    pub portfolio: i64,
+    pub file: String,
+    pub review_days: i64,
+    pub stop_loss: f64,
+    pub sma_days: i64,
 }
 
 /// Una cartera del momentum: cuántas acciones y sus topes de peso.

@@ -203,6 +203,41 @@ describe('IndexView', () => {
     expect(contenido).toContain('1,AAA,"Alfa, Inc.",Tech,0.4,2.5,0.1,0.3,0.02,100');
   });
 
+  it('muestra el seguimiento: resumen de todas las carteras y el detalle de la elegida', async () => {
+    const seg = (Key, Initial) => ({
+      Key, Start: Key, Last: '2027-01-20', Next: '2027-02-17', Days: 33, Initial, Now: 'AAA', Return: '+5,0%', ReturnClass: 'r pos', Spy: '+2,0%', SpyClass: 'r pos',
+      Diff: '+3,0%', DiffClass: 'r pos', Cash: Key === '2027-01-05' ? '8,0%' : '',
+      Open: [inline('AAA', 'Alfa', 'Tech', Key, '33', '100,00', '105,00', '+5,0%', '+3,0%', '10,0%')],
+      Closed: [inline('ZZZ', 'Zeta', 'Salud', Key, '2027-01-19', '32', '100,00', '78,00', '-22,0%', 'Stop de -20%')],
+      Curve: { Dates: [Key, '2027-01-20'], Portfolio: [100, 105], Spy: [100, 102] },
+    });
+    const Diaria = {
+      Count: 10, Last: '2027-01-20', ReviewDays: 30, StopLoss: '20%', SmaDays: 200,
+      Summary: [inline('2027-01-05', '14', 'AAA, BBB', '9', '1', '+5,0%', '+2,0%', '+3,0%', '2027-02-04'), inline('2026-12-18', '33', 'AAA, CCC', '10', '0', '+1,0%', '+2,0%', '-1,0%', '2027-01-17')],
+      Carteras: [seg('2027-01-05', 'AAA, BBB'), seg('2026-12-18', 'AAA, CCC')],
+    };
+    const w = await montar(IndexView, 'index', { ...cuerpo([cartera('10')]), Diaria });
+    const s = w.find('section[data-case=seguimiento]');
+    expect(s.find('h2').text()).toBe('Seguimiento de carteras de 10 acciones');
+    expect(s.text()).toContain('cae 20% desde su entrada');
+    expect(s.find('.overview').text()).toContain('Carteras seguidas 2');
+    expect(s.findAll('tbody tr').length).toBeGreaterThanOrEqual(2);
+    // Parte mostrando la más reciente; el selector lista las dos.
+    expect(s.text()).toContain('Partió con: AAA, BBB');
+    expect(s.text()).toContain('Caja: 8,0%');
+    expect(s.findAll('option').map((o) => o.text())).toEqual(['2027-01-05', '2026-12-18']);
+    await s.find('select[data-seguimiento-select]').setValue('2026-12-18');
+    expect(s.text()).toContain('Partió con: AAA, CCC');
+    expect(s.text()).not.toContain('Caja:');
+    expect(s.findAll('h3').map((h) => h.text())).toContain('Posiciones cerradas');
+    expect(s.text()).toContain('Stop de -20%');
+  });
+
+  it('sin seguimiento no pinta la sección', async () => {
+    const w = await montar(IndexView, 'index', cuerpo([cartera('10')]));
+    expect(w.find('section[data-case=seguimiento]').exists()).toBe(false);
+  });
+
   it('sin cambios lo dice', async () => {
     const w = await montar(IndexView, 'index', cuerpo([cartera('20', { Changes: { Previous: 'x', None: true }, FirstRun: false })]));
     expect(w.find('.changes').text()).toContain('ninguno');

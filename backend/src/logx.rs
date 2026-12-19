@@ -110,7 +110,8 @@ impl Log for Logger {
             };
             // Las líneas siguientes de un mismo registro (tablas de detalle) se alinean bajo el texto, sin repetir hora ni etiqueta.
             let pad = " ".repeat(prefix.chars().count());
-            let join = |first: &str| text.lines().enumerate().map(|(i, l)| if i == 0 { format!("{first}{l}") } else { format!("{pad}{l}") }).collect::<Vec<_>>().join("
+            let lines: Vec<String> = text.lines().flat_map(|l| wrap(l, CONSOLE_WIDTH.saturating_sub(pad.len()).max(20))).collect();
+            let join = |first: &str| lines.iter().enumerate().map(|(i, l)| if i == 0 { format!("{first}{l}") } else { format!("{pad}{l}") }).collect::<Vec<_>>().join("
 ");
             eprintln!("{}", join(&shown));
             if let Some(f) = self.console.lock().expect("log").as_mut() {
@@ -167,6 +168,35 @@ pub fn out(text: &str) {
             let _ = writeln!(f, "{}", strip_ansi(text));
         }
     }
+}
+
+/// Ancho máximo de una línea de log en la consola; lo que pasa se parte en la línea siguiente, alineado bajo el texto.
+const CONSOLE_WIDTH: usize = 80;
+
+/// Parte `line` en trozos de a lo sumo `width` caracteres, en los espacios; una palabra más larga se corta a la fuerza.
+fn wrap(line: &str, width: usize) -> Vec<String> {
+    let (mut out, mut cur) = (Vec::new(), String::new());
+    for word in line.split(' ') {
+        let mut word = word;
+        while word.chars().count() > width {
+            if !cur.is_empty() {
+                out.push(std::mem::take(&mut cur));
+            }
+            let cut = word.char_indices().nth(width).map_or(word.len(), |(i, _)| i);
+            out.push(word[..cut].to_string());
+            word = &word[cut..];
+        }
+        let extra = usize::from(!cur.is_empty());
+        if cur.chars().count() + extra + word.chars().count() > width {
+            out.push(std::mem::take(&mut cur));
+        }
+        if !cur.is_empty() {
+            cur.push(' ');
+        }
+        cur.push_str(word);
+    }
+    out.push(cur);
+    out
 }
 
 /// Ancho de las líneas de sección.
@@ -254,6 +284,14 @@ mod tests {
         assert_eq!(l[0], "Ticker   Ret");
         assert_eq!(l[2], "AAPL    12.5");
         assert_eq!(l[3], "MSFT     3.0");
+    }
+
+    #[test]
+    fn wrap_breaks_at_spaces_cuts_long_words_and_keeps_short_lines() {
+        assert_eq!(wrap("uno dos tres", 12), vec!["uno dos tres"]);
+        assert_eq!(wrap("uno dos tres", 7), vec!["uno dos", "tres"]);
+        assert_eq!(wrap("abcdefghij kl", 4), vec!["abcd", "efgh", "ij", "kl"]);
+        assert_eq!(wrap("", 5), vec![""]);
     }
 
     #[test]

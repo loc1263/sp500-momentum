@@ -58,6 +58,17 @@ top_n = 20
 max_weight = 0.08
 max_sector_weight = 0.25
 
+# Seguimiento de una cartera en el tiempo (history/seguimiento.json, se versiona en git). Se arma con la cartera de `portfolio` acciones
+# el primer día y no se vuelve a armar: cada `review_days` días se revisa y salen las acciones bajo su media móvil de `sma_days` ruedas
+# con rendimiento negativo desde su entrada; a diario sale toda acción que cae `stop_loss` desde su entrada. Las vacantes se llenan con
+# las acciones de la cartera de ese día que no se tienen. Pesos iguales, sin costos.
+[momentum.tracking]
+portfolio = 10
+file = "history/seguimiento.json"
+review_days = 30
+stop_loss = 0.20
+sma_days = 200
+
 [tickers.aliases]
 # Símbolo viejo = símbolo actual en Yahoo. Las tablas de Wikipedia usan símbolos distintos
 # para la misma empresa tras un renombre; se unifican para que tengan precios en todo el histórico.

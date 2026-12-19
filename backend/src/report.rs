@@ -44,7 +44,7 @@ pub fn export(cfg: &Config) -> Result<String> {
     let rep = build(&d, dateutil::today())?;
     let path = Path::new(&cfg.output.report_json);
     crate::jsonio::write_atomic(path, &serde_json::to_string(&rep)?)?;
-    log::info!("JSON para el sitio guardado: {}", std::path::absolute(path).unwrap_or(path.to_path_buf()).display());
+    log::info!("JSON del sitio: {}", path.display());
     Ok(cfg.output.report_json.clone())
 }
 

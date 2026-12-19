@@ -170,7 +170,7 @@ pub fn save(cfg: &Config, d: &Connection) -> Result<()> {
         std::fs::create_dir_all(dir)?;
     }
     crate::jsonio::write_atomic(path, &out)?;
-    log::info!("Historial guardado: {} ({} posiciones de momentum, {} filas de ETFs)", path.display(), picks.len(), etf.len());
+    log::info!("Historial: {} ({} de momentum, {} de ETFs)", path.display(), picks.len(), etf.len());
     Ok(())
 }
 

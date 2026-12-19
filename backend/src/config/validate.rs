@@ -106,6 +106,13 @@ impl Config {
                 p.add("momentum.portfolios", "top_n", "no puede repetirse entre carteras", c.top_n);
             }
         }
+        let t = &m.tracking;
+        p.positive("momentum.tracking", "review_days", t.review_days as f64);
+        p.positive("momentum.tracking", "sma_days", t.sma_days as f64);
+        p.fraction("momentum.tracking", "stop_loss", t.stop_loss);
+        if !m.portfolios.iter().any(|c| c.top_n == t.portfolio) {
+            p.add("momentum.tracking", "portfolio", "debe ser el top_n de una de las carteras", t.portfolio);
+        }
 
         let e = &self.etfq;
         p.positive("etfq", "trading_days_per_month", e.trading_days_per_month as f64);

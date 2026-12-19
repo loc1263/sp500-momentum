@@ -101,7 +101,7 @@ impl Cache {
     pub fn log_summary(&self, section: &str) {
         let (fresh, incr, full) = (self.fresh.swap(0, Ordering::Relaxed), self.incr.swap(0, Ordering::Relaxed), self.full.swap(0, Ordering::Relaxed));
         if !self.dir.is_empty() {
-            log::info!("{section}: precios: {fresh} desde la caché, {incr} completados con días nuevos, {full} bajados completos");
+            log::info!("{section}: precios: {fresh} en caché, {incr} con días nuevos, {full} completos");
         }
     }
 }

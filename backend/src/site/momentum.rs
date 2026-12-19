@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 use super::fmt::{dec, fnum, num_class, pct_frac, share, ticker_url, usd};
 use super::table::{rows_json, Cell, Row};
 use super::Builder;
+use crate::momentum::diaria::{Abierta, Cerrada, Diaria, Motivo, VistaCartera};
 use crate::momentum::{Cartera, Payload, Posicion, Seguimiento};
 
 fn list(tickers: &[String]) -> String {
@@ -61,6 +62,99 @@ fn seg_row(s: &Seguimiento) -> Row {
     }
 }
 
+fn abierta_row(a: &Abierta) -> Row {
+    Row {
+        cells: vec![
+            Cell { text: a.ticker.clone(), href: ticker_url("acciones", &a.ticker), ext: true, ..Default::default() },
+            Cell::text(a.nombre.clone()),
+            Cell::text(a.sector.clone()),
+            Cell::text(a.entrada.clone()),
+            num("r".into(), a.dias.to_string(), a.dias as f64),
+            num("r".into(), usd(Some(a.precio_entrada)), a.precio_entrada),
+            num("r".into(), usd(Some(a.precio)), a.precio),
+            num(num_class(Some(a.rendimiento)), pct_frac(Some(a.rendimiento), 1), a.rendimiento),
+            match a.dist_sma {
+                Some(d) => num(num_class(Some(d)), pct_frac(Some(d), 1), d),
+                None => Cell::class("r", "-"),
+            },
+            num("r".into(), share(a.peso, 1), a.peso),
+        ],
+        ..Default::default()
+    }
+}
+
+fn cerrada_row(c: &Cerrada, stop: f64) -> Row {
+    let motivo = match c.motivo {
+        Motivo::Stop => format!("Stop de -{}", share(stop, 0)),
+        Motivo::Revision => "Revisión".to_string(),
+    };
+    Row {
+        cells: vec![
+            Cell { text: c.ticker.clone(), href: ticker_url("acciones", &c.ticker), ext: true, ..Default::default() },
+            Cell::text(c.nombre.clone()),
+            Cell::text(c.sector.clone()),
+            Cell::text(c.entrada.clone()),
+            Cell::text(c.salida.clone()),
+            num("r".into(), c.dias.to_string(), c.dias as f64),
+            num("r".into(), usd(Some(c.precio_entrada)), c.precio_entrada),
+            num("r".into(), usd(Some(c.precio_salida)), c.precio_salida),
+            num(num_class(Some(c.rendimiento)), pct_frac(Some(c.rendimiento), 1), c.rendimiento),
+            Cell::text(motivo),
+        ],
+        ..Default::default()
+    }
+}
+
+fn resumen_row(c: &VistaCartera) -> Row {
+    let dif = c.rendimiento - c.rendimiento_spy;
+    Row {
+        cells: vec![
+            Cell::text(c.id.clone()),
+            num("r".into(), c.dias.to_string(), c.dias as f64),
+            Cell::text(c.apertura.join(", ")),
+            num("r".into(), c.abiertas.len().to_string(), c.abiertas.len() as f64),
+            num("r".into(), c.cerradas.len().to_string(), c.cerradas.len() as f64),
+            num(num_class(Some(c.rendimiento)), pct_frac(Some(c.rendimiento), 1), c.rendimiento),
+            num(num_class(Some(c.rendimiento_spy)), pct_frac(Some(c.rendimiento_spy), 1), c.rendimiento_spy),
+            num(num_class(Some(dif)), pct_frac(Some(dif), 1), dif),
+            Cell::text(c.proxima_revision.clone()),
+        ],
+        ..Default::default()
+    }
+}
+
+/// Una cartera seguida: resumen contra el SPY, qué tenía al partir, posiciones abiertas y cerradas y la curva en base 100.
+fn cartera_seguida_view(c: &VistaCartera, stop: f64) -> Value {
+    let dif = c.rendimiento - c.rendimiento_spy;
+    let abiertas: Vec<Row> = c.abiertas.iter().map(abierta_row).collect();
+    let cerradas: Vec<Row> = c.cerradas.iter().map(|x| cerrada_row(x, stop)).collect();
+    json!({
+        "Key": c.id, "Start": c.inicio, "Last": c.ultima, "Next": c.proxima_revision, "Days": c.dias,
+        "Initial": c.apertura.join(", "),
+        "Now": c.abiertas.iter().map(|a| a.ticker.clone()).collect::<Vec<_>>().join(", "),
+        "Return": pct_frac(Some(c.rendimiento), 1), "ReturnClass": num_class(Some(c.rendimiento)),
+        "Spy": pct_frac(Some(c.rendimiento_spy), 1), "SpyClass": num_class(Some(c.rendimiento_spy)),
+        "Diff": pct_frac(Some(dif), 1), "DiffClass": num_class(Some(dif)),
+        "Cash": if c.caja > 0.0005 { share(c.caja, 1) } else { String::new() },
+        "Open": rows_json(&abiertas), "Closed": rows_json(&cerradas),
+        "Curve": {
+            "Dates": c.curva.iter().map(|p| p.fecha.clone()).collect::<Vec<_>>(),
+            "Portfolio": c.curva.iter().map(|p| (p.cartera * 100.0).round() / 100.0).collect::<Vec<_>>(),
+            "Spy": c.curva.iter().map(|p| (p.spy * 100.0).round() / 100.0).collect::<Vec<_>>(),
+        },
+    })
+}
+
+/// Las carteras seguidas, la más reciente primero: una tabla resumen y el detalle de cada una.
+fn diaria_view(d: &Diaria) -> Value {
+    let resumen: Vec<Row> = d.carteras.iter().map(resumen_row).collect();
+    json!({
+        "Count": d.acciones, "Last": d.ultima, "ReviewDays": d.revision_dias, "StopLoss": share(d.stop_loss, 0), "SmaDays": d.sma_dias,
+        "Summary": rows_json(&resumen),
+        "Carteras": d.carteras.iter().map(|c| cartera_seguida_view(c, d.stop_loss)).collect::<Vec<_>>(),
+    })
+}
+
 /// Los datos de una cartera: lo propio de su tamaño y sus topes.
 fn view(c: &Cartera) -> Value {
     let changes = c.cambios.as_ref().map_or(Value::Null, |x| {
@@ -91,6 +185,7 @@ fn page(p: &Payload) -> Value {
         "Formation": q.formacion, "Skip": q.salto, "Regression": q.regresion, "VolDays": q.vol_dias, "RiskAdjusted": q.ajustada_por_riesgo,
         "Index": p.universo.indice, "WithSignal": p.universo.con_senal,
         "Carteras": p.carteras.iter().map(view).collect::<Vec<_>>(),
+        "Diaria": p.diaria.as_ref().map_or(Value::Null, diaria_view),
     })
 }
 
@@ -133,6 +228,25 @@ mod tests {
         }
     }
 
+    fn diaria() -> Diaria {
+        use crate::momentum::diaria::Punto;
+        let cartera = |id: &str, rend: f64| VistaCartera {
+            id: id.into(),
+            inicio: id.into(),
+            ultima: "2027-01-20".into(),
+            proxima_revision: "2027-02-17".into(),
+            dias: 33,
+            rendimiento: rend,
+            rendimiento_spy: 0.02,
+            caja: 0.0,
+            apertura: vec!["AAPL".into(), "MRNA".into()],
+            abiertas: vec![Abierta { ticker: "AAPL".into(), nombre: "Apple".into(), sector: "Information Technology".into(), entrada: id.into(), dias: 33, precio_entrada: 100.0, precio: 105.0, rendimiento: 0.05, dist_sma: None, peso: 0.1 }],
+            cerradas: vec![Cerrada { ticker: "MRNA".into(), nombre: "Moderna".into(), sector: "Health Care".into(), entrada: id.into(), salida: "2027-01-19".into(), dias: 32, precio_entrada: 100.0, precio_salida: 78.0, rendimiento: -0.22, motivo: Motivo::Stop }],
+            curva: vec![Punto { fecha: id.into(), cartera: 100.0, spy: 100.0 }, Punto { fecha: "2027-01-20".into(), cartera: 105.004, spy: 102.0 }],
+        };
+        Diaria { acciones: 10, revision_dias: 30, stop_loss: 0.2, sma_dias: 200, ultima: "2027-01-20".into(), carteras: vec![cartera("2027-01-05", 0.05), cartera("2026-12-18", -0.01)] }
+    }
+
     fn payload(cambios: Option<Cambios>) -> Payload {
         Payload {
             generado: "2026-12-18 10:00".into(),
@@ -142,6 +256,7 @@ mod tests {
             parametros: Parametros { formacion: 12, salto: 1, regresion: 36, ajustada_por_riesgo: true, vol_dias: 60 },
             universo: Universo { indice: 503, con_precios: 500, con_senal: 480 },
             carteras: vec![cartera(10, None), cartera(20, cambios)],
+            diaria: Some(diaria()),
         }
     }
 
@@ -171,5 +286,27 @@ mod tests {
         assert_eq!((a["Changes"]["Entered"].as_str(), a["Changes"]["Exited"].as_str(), a["Changes"]["None"].as_bool()), (Some("NVDA"), Some("-"), Some(false)));
         let t = a["Tracking"][0]["Cells"].as_array().unwrap();
         assert_eq!((t[4]["Text"].as_str(), t[6]["Text"].as_str(), t[8]["Text"].as_str()), (Some("cerrada"), Some("+3,0%"), Some("+2,0%")));
+    }
+
+    #[test]
+    fn every_tracked_portfolio_has_a_summary_row_and_its_own_detail() {
+        let d = &page(&payload(None))["Diaria"];
+        assert_eq!((d["StopLoss"].as_str(), d["Count"].as_u64(), d["Summary"].as_array().unwrap().len()), (Some("20%"), Some(10), 2));
+        let r = d["Summary"][0]["Cells"].as_array().unwrap();
+        assert_eq!((r.len(), r[0]["Text"].as_str(), r[2]["Text"].as_str(), r[5]["Text"].as_str(), r[7]["Text"].as_str()), (9, Some("2027-01-05"), Some("AAPL, MRNA"), Some("+5,0%"), Some("+3,0%")));
+        let c = &d["Carteras"][1];
+        assert_eq!((c["Key"].as_str(), c["Initial"].as_str(), c["Now"].as_str(), c["Return"].as_str(), c["Cash"].as_str()), (Some("2026-12-18"), Some("AAPL, MRNA"), Some("AAPL"), Some("-1,0%"), Some("")));
+        let ab = c["Open"][0]["Cells"].as_array().unwrap();
+        assert_eq!((ab.len(), ab[7]["Text"].as_str(), ab[8]["Text"].as_str(), ab[9]["Text"].as_str()), (10, Some("+5,0%"), Some("-"), Some("10,0%")));
+        let ce = c["Closed"][0]["Cells"].as_array().unwrap();
+        assert_eq!((ce.len(), ce[8]["Text"].as_str(), ce[9]["Text"].as_str()), (10, Some("-22,0%"), Some("Stop de -20%")));
+        assert_eq!((c["Curve"]["Dates"].as_array().unwrap().len(), c["Curve"]["Portfolio"][1].as_f64()), (2, Some(105.0)));
+    }
+
+    #[test]
+    fn without_a_tracking_portfolio_the_page_has_no_diaria() {
+        let mut p = payload(None);
+        p.diaria = None;
+        assert!(page(&p)["Diaria"].is_null());
     }
 }

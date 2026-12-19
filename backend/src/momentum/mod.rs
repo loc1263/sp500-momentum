@@ -4,6 +4,7 @@
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-18
 
+pub mod diaria;
 mod historial;
 mod meses;
 mod ols;
@@ -118,6 +119,9 @@ pub struct Payload {
     pub parametros: Parametros,
     pub universo: Universo,
     pub carteras: Vec<Cartera>,
+    /// Seguimiento en el tiempo de una de las carteras (lo agrega `run`; `calcular` no toca el estado guardado).
+    #[serde(default)]
+    pub diaria: Option<diaria::Diaria>,
 }
 
 /// Cartera guardada de una corrida anterior: fecha de la señal y (ticker, peso).
@@ -309,6 +313,7 @@ pub fn calcular(c: &config::Momentum, e: &Entrada) -> Result<Payload> {
         universo: Universo { indice: total, con_precios, con_senal: cands.len() },
         fecha_senal: fecha,
         carteras,
+        diaria: None,
     })
 }
 
@@ -393,17 +398,29 @@ pub async fn run(cfg: &Config, y: Client) -> Result<Payload> {
     let mut d = db::open(Path::new(&cfg.data.db_path))?;
     let empresas = panel::empresas(cfg, &panel::Opciones::default()).await?;
     let previas = historial::previas(&d)?;
+    let ruta = Path::new(&cfg.momentum.tracking.file);
+    let mut estado = diaria::cargar(ruta)?;
     let mut tickers: BTreeSet<String> = empresas.iter().map(|e| panel::simbolo_yahoo(&e.simbolo)).collect();
     tickers.extend(senal::PROXIES.iter().map(|s| s.to_string()));
     tickers.extend(previas.values().flatten().flat_map(|p| p.pesos.iter().map(|(t, _)| t.clone())));
+    tickers.extend(diaria::tickers(&estado));
     let series = descargar(cfg, y, tickers.into_iter().collect()).await;
     let hoy = dateutil::today();
-    let p = calcular(&cfg.momentum, &Entrada { empresas: &empresas, series: &series, hoy, previas: &previas })?;
+    let mut p = calcular(&cfg.momentum, &Entrada { empresas: &empresas, series: &series, hoy, previas: &previas })?;
+    let t = &cfg.momentum.tracking;
+    let spy = series.get(senal::MERCADO).ok_or_else(|| errs::MOM_SIN_FACTORES.error("sin precios de SPY"))?;
+    let cambios = match (spy.keys().next_back(), p.carteras.iter().find(|c| c.acciones as i64 == t.portfolio)) {
+        (Some(fecha), Some(c)) => diaria::actualizar(&mut estado, fecha, &c.posiciones, &series, t),
+        _ => vec![],
+    };
+    diaria::guardar(ruta, &estado)?;
+    p.diaria = diaria::vista(&estado, &series, spy, t);
     historial::guardar(&mut d, &chrono::Local::now().format("%Y-%m-%dT%H:%M:%S").to_string(), &p)?;
     jsonio::write_atomic(Path::new(&cfg.momentum.output), &serde_json::to_string(&p)?)?;
     let tamanos: Vec<String> = p.carteras.iter().map(|c| c.acciones.to_string()).collect();
-    log::info!("Momentum: carteras de {} acciones con señal al cierre del {} ({} de {} con señal); JSON en {}", tamanos.join(" y "), p.fecha_senal, p.universo.con_senal, p.universo.indice, cfg.momentum.output);
-    console::momentum(&p);
+    log::info!("Momentum: carteras de {} acciones al cierre del {}", tamanos.join(" y "), p.fecha_senal);
+    log::info!("Momentum: {} de {} con señal; JSON en {}", p.universo.con_senal, p.universo.indice, cfg.momentum.output);
+    console::momentum(&p, &cambios);
     Ok(p)
 }
 

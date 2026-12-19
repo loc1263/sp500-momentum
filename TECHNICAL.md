@@ -134,6 +134,28 @@ Además de las posiciones, informa:
 Correr el comando dos veces el mismo mes reemplaza la cartera de ese mes en lugar de duplicarla. La señal siempre es del último
 mes cerrado: el mes en curso no entra.
 
+**Carteras de seguimiento (`[momentum.tracking]`, `src/momentum/diaria.rs`).** Siguen en el tiempo la cartera de 10 acciones y se
+guardan en `history/seguimiento.json`, que se versiona en git. Cada vez que la cartera de hoy es otra que con la que partió la última
+cartera seguida (se comparan los tickers, sin importar el orden) nace una **cartera seguida** nueva, armada ese día a pesos iguales (una
+ranura de 1/10 por acción). Las anteriores no se cierran: siguen vivas y se miden por separado. Correr el pipeline otra vez el mismo
+día no duplica nada. Cada cartera seguida aplica estas reglas:
+
+- **Stop de pérdida (`stop_loss`, 20 %), a diario:** sale toda acción cuyo rendimiento desde su entrada llegó a -20 %. No vuelve a entrar
+  hasta la siguiente revisión, aunque siga en la cartera del día.
+- **Revisión (`review_days`, 30 días desde el inicio de esa cartera, y así cada 30):** salen las acciones que cotizan bajo su media móvil
+  de `sma_days` ruedas **y** tienen rendimiento negativo desde su entrada. Si solo se cumple una de las dos condiciones, se quedan.
+- **Reemplazos:** cada vacante se llena con una acción de la cartera de ese día que no se tenga (ni haya salido hoy, ni esté bloqueada
+  por el stop), en el orden del ranking. El valor de la ranura pasa a la acción que entra. Si no hay candidatas, la ranura queda en
+  caja y se llena el primer día que aparezca una.
+- **Medición:** valor de cada cartera contra el SPY, ambos en base 100 el día de inicio de esa cartera, con precios ajustados
+  (dividendos) y sin costos. El rendimiento de cada posición se recalcula con los precios ajustados de hoy; el precio de entrada que se
+  muestra es el de ese día.
+- El día de inicio es el último con datos del SPY, no la fecha del reloj: un fin de semana usa el viernes.
+
+La página de momentum muestra una tabla con todas las carteras seguidas (inicio, días, con qué acciones partió, abiertas y cerradas,
+rendimiento contra el SPY y próxima revisión) y, bajo ella, el detalle de la que se elija: con qué partió, qué tiene hoy, la curva
+contra el SPY y sus posiciones abiertas y cerradas.
+
 ### Evaluador de empresas (`topwx evaluator`)
 
 Análisis fundamental de cada acción del **S&P 500 actual** (~500 empresas), una foto de hoy. Es una
@@ -465,22 +487,24 @@ Un `backend/config.local.toml` (ignorado por git) se superpone a `config.toml` c
 | | `user_agent` | `"Mozilla/5.0"` | User-Agent de las descargas a Wikipedia |
 | | `http_timeout`, `historical_timeout` | `30`, `60` | Timeouts HTTP en segundos (Wikipedia / CSV histórico) |
 | | `batch_size` | `100` | Tickers por lote al pedir precios a Yahoo |
-| | `shares_workers` | `8` | Hilos en paralelo para las acciones en circulación |
+| | `shares_workers` | `8` | Descargas en paralelo (momentum, visor, desviación, ETFs) |
 | | `price_overlap_days`, `stale_days`, `price_drift_tolerance` | `7`, `30`, `0.0001` | Actualización incremental: días de solape, días sin cotizar para dar un ticker de baja y diferencia que fuerza a rebajarlo completo |
-| | `shares_ttl_days` | `30` | Días que se reutilizan las acciones en circulación guardadas (cambian por trimestre); `--no-cache` las vuelve a pedir |
 | | `no_data_ttl_days` | `30` | Días que no se vuelve a pedir un ticker que Yahoo dijo que no existe o está dado de baja (`0` = pedirlos siempre) |
-| `[actual]` | `months` | `3` | Plazo del Top actual: ranking de N meses y rebalanceo cada N meses |
-| | `top_n` | `4` | Cantidad de acciones del Top |
-| | `alternates` | `4` | Suplentes del Top actual: puestos posteriores al `top_n` que se muestran como reemplazo posible (`0` = ninguno) |
-| | `trading_days_per_month` | `21` | Ruedas por mes para convertir meses en ventana de ranking |
+| `[momentum]` | `output` | `"output/momentum.json"` | JSON del momentum residual que lee `topwx site` |
+| | `years` | `5` | Años de precios diarios que se bajan (la regresión y la formación usan unos 4) |
+| | `formation_months`, `skip_months` | `12`, `1` | Ventana de la señal y meses recientes que se omiten: 12 y 1 dan «t-12 a t-2» |
+| | `regression_months` | `36` | Meses de la regresión contra los factores |
+| | `risk_adjusted` | `true` | Ordena por la señal en unidades de riesgo residual (residuo acumulado ÷ desviación de los residuos); `false` ordena por el residuo a secas |
+| | `vol_days` | `60` | Ruedas de la volatilidad realizada con que se ponderan las acciones |
+| | `min_coverage` | `0.8` | Fracción mínima de las acciones del índice que debe tener señal |
+| `[[momentum.portfolios]]` | `top_n`, `max_weight`, `max_sector_weight` | `10`, `0.15`, `0.30` y `20`, `0.08`, `0.25` | Una cartera por entrada, en el orden en que la muestra la página: acciones, tope de peso por acción (`top_n x max_weight` debe sumar al menos 1) y tope por sector (que además fija el cupo de `floor(top_n x tope)` acciones por sector) |
 | `[tickers.aliases]` | `VIEJO = "NUEVO"` | 6 renombres | Unifica símbolos renombrados |
-| `[universe]` | `min_cap_billions` | `10` | Umbral de `--large-cap` (miles de millones de US$) |
-| | `sweep_min_cap_billions` | `[0, 10, 200]` | Universos del Top actual que corre el pipeline (0 = índice completo) |
-| `[output]` | `report_json` | `"output/report.json"` | JSON de datos (Top actual, ETFs, modelo por score) que lee `topwx site` |
-| | `history_file` | `"history/history.json"` | Historial del Top actual, suplentes y ETFs, versionado en git (ver [Historial en JSON](#historial-en-json)); `""` = desactivado |
+| `[output]` | `report_json` | `"output/report.json"` | JSON de datos (ETFs y modelo por score) que lee `topwx site` |
+| | `history_file` | `"history/history.json"` | Historial de las carteras de momentum y de los ETFs, versionado en git (ver [Historial en JSON](#historial-en-json)); `""` = desactivado |
 | | `log_dir` | `"log"` | Carpeta de los logs |
 | | `log_file`, `console_log`, `log_days` | `topwx.log`, `topwx_console.log`, `7` | Log de depuración, copia de la consola y días que se conservan de cada uno |
-| `[etfq]` | `horizons_months` | `[3, 6, 12]` | Plazos del retorno ajustado por riesgo; el score es el promedio de sus cocientes |
+| `[etfq]` | `trading_days_per_month` | `21` | Ruedas por mes para convertir meses en ventana de ranking |
+| | `horizons_months` | `[3, 6, 12]` | Plazos del retorno ajustado por riesgo; el score es el promedio de sus cocientes |
 | | `min_vol` | `0.01` | Volatilidad anual mínima para entrar al ranking (1%): los ETFs por debajo son de tipo efectivo (letras del Tesoro, bonos ultracortos) y quedan fuera; `0` = rankear todos |
 | | `risk_free_ticker` | `"VUSB"` | ETF cuyo retorno se resta al de cada ETF (referencia libre de riesgo); `""` = no restar |
 | | `families` | iShares, Vanguard, State Street Investment Management (SPDR), Invesco y Schwab ETFs | Gestoras a incluir, como `[[etfq.families]]` con `name` (el `fundFamily` de Yahoo) y `label` (el nombre que se muestra) |
@@ -508,7 +532,7 @@ El backend no genera reportes HTML: los resultados se ven en el sitio (`topwx si
 ### Consola
 
 El log y la salida de terminal son propios (`src/logx.rs`): escriben a la consola y a dos archivos de `[output] log_dir` (el detalle y
-el espejo de lo que se ve en la terminal), y `src/console.rs` arma el resumen del Top actual y de las etapas del Panel. Los avisos y
+el espejo de lo que se ve en la terminal), y `src/console.rs` arma el resumen del momentum y de las etapas del Panel. Los avisos y
 errores llevan el código `TOP-XXX-NNN` del catálogo de `src/errs.rs`. La salida de la terminal es texto plano.
 
 Las tablas de selecciones tienen una fila por rebalanceo: `Fecha`, los tickers `#1`..`#N` con su retorno,
@@ -527,11 +551,10 @@ errores** agrupado por código, con cuántas veces ocurrió, un ejemplo y qué h
 ### Historial en JSON
 
 La base SQLite es **solo caché**: todo lo que contiene se puede volver a bajar o calcular, salvo el historial de
-`actual_picks`, `actual_alternates` y `etf_scores` (de ahí salen la comparación con la corrida anterior, el calendario de
-rebalanceo y el seguimiento). Ese historial se guarda además en `backend/history/history.json`, que **sí se versiona en git**:
+`momentum_picks` y `etf_scores` (de ahí salen la comparación con la cartera anterior y el seguimiento). Ese historial se guarda además en `backend/history/history.json`, que **sí se versiona en git**:
 
-- Al terminar cualquier comando que exporta (`actual`, `etfq`, `quant`, `export`, `pipeline`) se reescribe el
-  archivo con el contenido actual de esas tres tablas (una fila por línea, para que `git diff` se lea bien). Si no hubo
+- Al terminar cualquier comando que exporta (`momentum`, `etfq`, `quant`, `export`, `pipeline`) se reescribe el
+  archivo con el contenido actual de esas dos tablas (una fila por línea, para que `git diff` se lea bien). Si no hubo
   cambios, no se toca.
 - Al arrancar cualquier comando, si la base no tiene historial (base nueva, caché de CI perdido) se restaura desde el archivo.
   Si la base ya tiene historial, no se toca.
@@ -548,7 +571,6 @@ historial en otro entorno basta con clonar el repositorio.
 | `constituents_current` | Lista actual de Wikipedia |
 | `prices` | Precios ajustados por ticker y fecha |
 | `no_data_tickers` | Tickers que Yahoo dijo que no existen o están dados de baja y la fecha de consulta (no se vuelven a pedir durante `no_data_ttl_days`) |
-| `shares` | Acciones en circulación actuales (para la capitalización aproximada) |
 | `meta` | Fechas de descarga y rango de precios (control del caché) |
 | `etf_scores` | Histórico del ranking de ETFs de Vanguard por corrida (fecha de datos, posición, score, volatilidad, caída máxima, distancia a la SMA200, retornos por plazo). Ya no se escribe: se conserva por el historial en git |
 | `etfq_category` | Categoría de cada ETF de las gestoras y el día en que se bajó (caché de `[etfq] category_ttl_days`) |
@@ -556,20 +578,21 @@ historial en otro entorno basta con clonar el repositorio.
 | `fundamentals` | Últimos datos financieros descargados de cada empresa (JSON) y su fecha |
 | `ohlcv` | Apertura, máximo, mínimo, cierre ajustado y volumen diarios del último año y medio de cada acción del S&P 500 (para los indicadores técnicos) |
 | `quant_runs` | Último resultado del modelo por score (JSON: ranking y Markowitz) |
-| `actual_picks`, `actual_alternates` | Resultados de `topwx actual` (fecha de datos, plazo, ticker, retorno, precio, capitalización) y sus suplentes |
+| `momentum_picks` | Carteras de `topwx momentum` (fecha de la señal, cartera por cantidad de acciones, ticker, sector, señal, peso y precio) |
 
 ### Limpieza de la base
 
 `topwx prune` (que `topwx pipeline` corre como último paso; se omite con `--skip-prune`) borra:
 
 - los precios anteriores a la ventana de `[data] history_years`;
-- los datos de caché ya vencidos (acciones en circulación, datos financieros y tickers sin datos), y luego compacta
+- los datos de caché ya vencidos (datos financieros y tickers sin datos), y luego compacta
   la base.
 
-No se toca `actual_picks` ni `etf_scores` (historial del Top actual y de los ETFs: de ahí salen el calendario de
-rebalanceo, la comparación con la corrida anterior y el seguimiento; pesan muy poco) ni los precios dentro de la
+No se toca `momentum_picks` ni `etf_scores` (historial del momentum y de los ETFs: de ahí salen la comparación con la
+cartera anterior y el seguimiento; pesan muy poco) ni los precios dentro de la
 ventana. Los logs de `log/` se sobrescriben en cada corrida, no se acumulan. Las tablas `runs`, `selections` y `equity`
-del antiguo backtest se eliminan al abrir la base (migración v6).
+del antiguo backtest se eliminan al abrir la base (migración v6), y `actual_picks` y `actual_alternates` del antiguo Top actual,
+en la migración v7 (la tabla `shares` queda sin uso).
 
 ### Depuración
 
@@ -595,7 +618,7 @@ Formato: `TOP-<ÁREA>-<NNN>`.
 | `NET` | Descargas (Yahoo, GitHub, Wikipedia) |
 | `DAT` | Calidad y faltantes de datos |
 | `BKT` | Ranking de precios |
-| `ACT` | Top actual |
+| `MOM` | Momentum residual |
 | `ETF` | Referencia libre de riesgo de los ETFs |
 | `GES` | ETFs por gestora |
 | `QNT` | Modelo por score |
@@ -612,33 +635,31 @@ Para buscar en el log: `grep TOP-BKT backend/log/topwx.log`.
 | `TOP-CFG-005` | Error | Valor inválido en la configuración | Corrige en config.toml las claves que indica el mensaje (por ejemplo `batch_size` o `months` en 0, o una fracción fuera de 0 a 1). |
 | `TOP-NET-001` | Error | Falló la descarga de la composición del índice | Revisa la conexión; se usa lo guardado en SQLite. Reintenta o usa --no-cache. |
 | `TOP-NET-002` | Aviso | Se usa la composición guardada en SQLite | Los datos pueden estar desactualizados; vuelve a correr cuando haya conexión. |
-| `TOP-NET-003` | Error | Falló la descarga de la lista actual del S&P 500 | Se usa la guardada en SQLite (puede ser vieja). Revisa la conexión. |
 | `TOP-NET-004` | Error | No se encontró la tabla de cambios en Wikipedia | Es probable que Wikipedia cambiara el formato de la página; hay que ajustar el lector. |
 | `TOP-NET-005` | Error | Yahoo limitó las solicitudes (rate limit) y quedaron tickers sin datos | Ya se reintentó con espera. Vuelve a correr más tarde; los tickers afectados no entran en el ranking. |
 | `TOP-NET-006` | Aviso | Yahoo limitó las solicitudes; se reintenta tras una espera | No requiere acción: si el reintento funciona no se pierde nada. |
 | `TOP-NET-007` | Aviso | Yahoo informó un error al descargar | Revisa el mensaje original; los tickers afectados pueden quedar sin datos. |
 | `TOP-DAT-001` | Aviso | Filas con fecha no interpretable en la tabla de cambios | Se ignoran. Si son muchas, el formato de la fuente cambió. |
 | `TOP-DAT-002` | Aviso | Sin composición histórica para esa fecha | Esa fecha queda sin constituyentes; revisa history_years y el CSV histórico. |
-| `TOP-DAT-003` | Aviso | Sin dato de acciones en circulación para algunos tickers | Su capitalización queda en n/d y no entran en un universo filtrado por capitalización. |
-| `TOP-DAT-004` | Error | No hay lista actual del S&P 500 | No se descargó ni existe en SQLite. Corre con conexión a internet. |
 | `TOP-DAT-005` | Aviso | Sin datos financieros para algunos tickers | Quedan fuera del score de salud y del ranking final; suele ser un límite de Yahoo o un ticker nuevo. Vuelve a correr más tarde. |
 | `TOP-DAT-006` | Aviso | Sin precios de apertura, máximo, mínimo o volumen para algunos tickers | Quedan fuera del score técnico y del ranking final; suele ser un límite de Yahoo o un ticker nuevo. Vuelve a correr más tarde. |
 | `TOP-DAT-007` | Error | La base SQLite es de una versión más nueva del programa | Actualiza el código (git pull) o usa otra base en [data] db_path; no se modifica la base. |
 | `TOP-BKT-001` | Error | El backtest no generó ningún rebalanceo | Revisa las fechas, el histórico descargado y que el universo no sea demasiado chico. |
 | `TOP-BKT-002` | Aviso | Sin constituyentes en la fecha de rebalanceo | Se omite ese rebalanceo. |
 | `TOP-BKT-003` | Aviso | Pocos tickers disponibles en la fecha de rebalanceo | Se omiten esos rebalanceos (menos de 10 candidatos); se avisa una vez por universo y período con el rango de fechas. Frecuente en mega-cap con períodos largos. |
-| `TOP-BKT-004` | Aviso | Ventana de precios insuficiente para rankear | Se omite ese rebalanceo. |
 | `TOP-BKT-005` | Aviso | Sin precios para mantener la selección durante el período | El retorno de ese período no se computa. |
 | `TOP-BKT-006` | Aviso | Un plazo/calendario de arranque no produjo resultado | Se omite ese calendario; el resto continúa. |
-| `TOP-ACT-001` | Error | No hay ruedas de precios suficientes | Descarga más historia (--no-cache) o reduce el plazo en meses. |
-| `TOP-ACT-002` | Aviso | Tickers con huecos en la ventana quedan fuera del ranking | Misma regla que el backtest. Revisa si Yahoo falló para esos tickers y reintenta. |
 | `TOP-ETF-005` | Aviso | La referencia libre de riesgo no está disponible | El score se calcula sin restarla (los ETFs casi sin riesgo quedan arriba). Revisa [etfq] risk_free_ticker: debe ser un ETF de las gestoras y tener historia completa. |
 | `TOP-GES-001` | Aviso | Una gestora no devolvió ETFs | Yahoo falló o no conoce ese nombre. Revisa `[etfq] families`: `name` debe ser el `fundFamily` de Yahoo (p. ej. 'iShares'). Las demás gestoras siguen. |
 | `TOP-GES-002` | Aviso | ETFs sin categoría | Yahoo no informó la categoría: esos ETFs se comparan entre sí como 'Sin categoría'. Se reintenta en la próxima corrida. |
 | `TOP-GES-003` | Error | Ningún ETF de las gestoras se pudo rankear | Revisa la conexión y `[etfq] families`; los ETFs nuevos entran cuando acumulan historia para el plazo más largo. |
+| `TOP-MOM-001` | Error | Sin precios de los ETF que arman los factores del momentum residual | Se necesitan SPY, IWM, IWD, IWF y ^IRX. Suele ser un límite de Yahoo: reintenta más tarde. |
+| `TOP-MOM-002` | Error | Pocos meses de precios para la regresión del momentum residual | La señal necesita `[momentum] regression_months` + 2 cierres de mes. Sube `[momentum] years`. |
+| `TOP-MOM-003` | Error | Muy pocas acciones con señal de momentum | No se guardó el resultado para no reemplazar el anterior con uno incompleto. Suele ser un límite de Yahoo: reintenta más tarde o baja `[momentum] min_coverage`. |
+| `TOP-MOM-004` | Aviso | Acciones sin sector en la lista de empresas | Entran al momentum como «Sin sector»: comparten un solo tope de sector. |
 | `TOP-QNT-001` | Error | No hay acciones suficientes para el ranking del modelo por score | Descarga más historia (`--no-cache`) o baja `[quant] top_n`; revisa también `TOP-DAT-005`. |
 | `TOP-EVA-001` | Aviso | Empresas sin datos fundamentales en Yahoo | Quedan fuera del evaluador y se reintentan en la próxima corrida. |
-| `TOP-EVA-003` | Aviso | Una de las listas de empresas está vacía | El evaluador sigue con las demás. Para el S&P 500, corre antes `topwx actual` o el pipeline completo; si no quieres ese universo, pon `[evaluator] sp500 = false`. |
+| `TOP-EVA-003` | Aviso | Una de las listas de empresas está vacía | El evaluador sigue con las demás. Para el S&P 500, corre antes `topwx quant` o el pipeline completo; si no quieres ese universo, pon `[evaluator] sp500 = false`. |
 | `TOP-EVA-002` | Error | Se obtuvieron datos de muy pocas empresas | No se guardó el resultado para no reemplazar el anterior con uno incompleto. Suele ser un límite de Yahoo: reintenta más tarde o baja `[evaluator] min_coverage`. |
 | `TOP-VIS-001` | Error | No se pudo bajar el historial de SPY | SPY es la referencia de beta y de los rendimientos relativos. Revisa la conexión o reintenta más tarde (suele ser un límite de Yahoo). |
 | `TOP-VIS-002` | Error | El screener de Yahoo no devolvió instrumentos | Revisa la conexión y `[visor]` (`cap_min_billions`, `etf_top`, `etf_aum_min_millions`); reintenta más tarde. |
@@ -661,7 +682,7 @@ Para buscar en el log: `grep TOP-BKT backend/log/topwx.log`.
 ## Estructura y desarrollo
 
 ```
-backend/           # Rust: Top actual, ranking de ETFs, modelo por score, evaluador de empresas, visor, datos del sitio y base SQLite
+backend/           # Rust: momentum residual, ranking de ETFs, modelo por score, evaluador de empresas, visor, datos del sitio y base SQLite
   config.toml         # configuración
   history/            # datos que se versionan en git: el historial
   src/                 # línea de comandos (main.rs, commands.rs) y la lógica, un módulo por responsabilidad (src/site genera los datos del sitio)
@@ -672,7 +693,7 @@ frontend/             # app Vue (Vite) del sitio; public/data y el resto de publ
 
 | Comando | Para qué sirve |
 |---|---|
-| `topwx actual` | Top N de hoy: las acciones del S&P 500 con mejor retorno en el plazo configurado |
+| `topwx momentum` | Momentum residual: las carteras de hoy (10 y 20 acciones) del S&P 500 por señal 12-2 sobre residuos de mercado, tamaño y valor, ponderadas por el inverso de la volatilidad; escribe `output/momentum.json` |
 | `topwx etfq` | ETFs de iShares, Vanguard, SPDR, Invesco y Schwab: momentum y calidad (TER y AUM) dentro de su categoría |
 | `topwx quant` | Modelo por score: scores de momentum, de salud financiera y técnico del S&P 500 y Markowitz sobre las mejores |
 | `topwx evaluator` | Evaluador de empresas: análisis fundamental del S&P 500; escribe `output/evaluator.json` |
@@ -680,14 +701,14 @@ frontend/             # app Vue (Vite) del sitio; public/data y el resto de publ
 | `topwx desviacion` | Canal de desviación estándar del S&P 500, ETF e IPSA; escribe `output/desviacion/` |
 | `topwx panel` | Panel SP500: precios, fundamentales de la SEC, indicadores, carteras 13F y análisis; escribe `output/panel/` |
 | `topwx sector` | Sectores: señal de rotación mensual y tendencia de los 11 ETF sectoriales SPDR; escribe `output/sector.json` |
-| `topwx pipeline` | Pipeline completo: Top actual de cada universo + ETFs + modelo por score + evaluador + visor + desviación estándar + sectores + panel SP500 + JSON + datos del sitio + limpieza |
+| `topwx pipeline` | Pipeline completo: momentum residual + ETFs + modelo por score + evaluador + visor + desviación estándar + sectores + panel SP500 + JSON + datos del sitio + limpieza |
 | `topwx prune` | Limpieza de lo viejo: caché vencida y precios fuera de la ventana (el pipeline la corre al final) |
 | `topwx site` | Genera los datos del sitio en `frontend/` (app Vue; `npm run build` arma la SPA) |
 | `topwx grafo` | Grafo de empresas tecnológicas: descarga de la SEC (10-K, 13F y 8-K), validación de calidad por fuente y `frontend/public/grafo/grafo.json` (no forma parte del pipeline) |
 | `topwx export` | Escribe el JSON en `output/report.json` (lo hacen solos los comandos al terminar) |
 | `backend/data/`, `backend/log/` | Base SQLite y logs; se crean solos |
 
-El detalle de los módulos de `backend/src/` (config, db, repo, yahoo, market, engine, actual, etf, etfq, quant,
+El detalle de los módulos de `backend/src/` (config, db, repo, yahoo, market, momentum, etf, etfq, quant,
 report, cleanup, pipeline...) está en [`backend/README.md`](backend/README.md).
 
 **Sitio: datos (`backend/src/site/`)**
@@ -696,7 +717,7 @@ report, cleanup, pipeline...) está en [`backend/README.md`](backend/README.md).
 |---|---|
 | `mod.rs` | Lee los JSON (`load_inputs`), arma los datos de cada página y los escribe en `frontend/` (`build`); si falta un JSON, la página lo avisa. Escribe los JSON como Go: números `1` y no `1.0` |
 | `shell.rs` | Cáscara común: encabezado, pestañas en nueve grupos (Momentum, ETFs, Acciones por score, Análisis fundamental, Visor, Sectores, Panel SP500, Desviación estándar y Grafo), Home / About / tema, subtítulo y pie (fecha de generación y aviso de que no es una recomendación de inversión) |
-| `actual.rs` | Top actual (Home): un bloque por universo con selector, cambios, suplentes y seguimiento |
+| `momentum.rs` | Momentum residual (Home): una tabla por cartera (10 y 20 acciones, una debajo de la otra) con cambios, peso por sector y seguimiento; las celdas numéricas llevan su valor crudo para el CSV |
 | `etfq.rs`, `quant.rs` | ETFs por gestora y modelo por score (cómo se calcula, Markowitz y ranking) |
 | `evaluator.rs`, `flows.rs`, `src/xlsx.rs` | Evaluador: listado, ficha de cada empresa (`empresas/<TICKER>.json`), diagramas de flujos (Sankey en SVG) y exportación a Excel |
 | `pages.rs` | About, Sectores (pasa `output/sector.json` como cuerpo) y Desviación estándar (copia `output/desviacion/` a `public/desviacion/` y arma el selector de universos) |
@@ -720,7 +741,8 @@ report, cleanup, pipeline...) está en [`backend/README.md`](backend/README.md).
 | `src/lib/panel.js`, `panel-graficos.js` | Panel SP500: formatos es-AR, columnas de las tablas, orden, CSV y especificaciones de los gráficos de Plotly (con los colores del tema) |
 | `src/components/PlotlyChart.vue`, `PanelTable.vue`, `PanelCards.vue`, `PanelSeccion.vue` | Panel SP500: gráfico de Plotly (la biblioteca se baja solo al acercarse a un gráfico), tabla ordenable con descarga a CSV, tarjetas de indicadores y secciones |
 | `src/views/Panel*View.vue` | Panel SP500: Resumen, Screening, Riesgo, Empresas, Ficha (`panel-ficha.html#AAPL`), Carteras y Cartera de un gestor (`panel-cartera.html#slug`) |
-| `src/lib/table.js` | Lógica pura de las tablas: filtros, búsqueda, orden y paginación. Las tablas grandes (Modelo por score, ETFs por gestora y Evaluador) bajan sus filas de `tablas/<nombre>.json` y pintan solo la página actual; las chicas (Top actual) llevan las filas en `data/<página>.json` |
+| `src/lib/csv.js` | CSV de una tabla de `data/<página>.json` (valor crudo de cada celda, con BOM); lo usa el botón «Descargar CSV» de cada cartera |
+| `src/lib/table.js` | Lógica pura de las tablas: filtros, búsqueda, orden y paginación. Las tablas grandes (Modelo por score, ETFs por gestora y Evaluador) bajan sus filas de `tablas/<nombre>.json` y pintan solo la página actual; las chicas (Momentum) llevan las filas en `data/<página>.json` |
 | `src/lib/visor.js` | Visor (con `VisorView.vue`): baja `visor/<sección>.json` al abrir cada pestaña, filtra, ordena y pinta solo las 12 filas de la página actual |
 | `src/lib/empresa.js`, `fetch-json.js` | Clave de la ficha según el hash y descarga de JSON con caché (la ficha incluye los diagramas de flujos) |
 | `tools/grafo/` | Datos del grafo: `ciks.json` (CIK de cada empresa), `enlaces_10k/13f/8k.json` (candidatos de cada fuente), `metricas_base_*.json` (referencia de calidad) y las cachés de descargas (`cache_*`, ignoradas por git). El código está en `backend/src/grafo/` (`catalogo.rs`: empresas y enlaces curados; `cliente.rs`: cliente de la SEC con reintentos; `diez_k.rs`, `trece_f.rs`, `ocho_k.rs`: extractores; `calidad.rs`: validación; `union.rs`: escribe `frontend/public/grafo/grafo.json`) y se corre con `topwx grafo`; necesita `SEC_USER_AGENT` |
