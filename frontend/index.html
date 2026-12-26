@@ -16,8 +16,8 @@
   <script>
     try {
       const saved = localStorage.getItem('theme');
-      // Sin preferencia guardada se sigue la del sistema; si no la informa, oscuro.
-      const oscuro = saved ? saved === 'dark' : !matchMedia('(prefers-color-scheme: light)').matches;
+      // Claro por defecto; oscuro solo si el usuario lo eligió.
+      const oscuro = saved === 'dark';
       document.documentElement.dataset.theme = oscuro ? 'dark' : 'light';
     } catch {}
   </script>

@@ -1,4 +1,4 @@
-<!-- Cáscara común de todas las páginas: encabezado, botones Home / About / Tema, pestañas agrupadas y pie. Lee la cáscara que arma el backend. -->
+<!-- Cáscara común de todas las páginas: encabezado, botones Home / About / Tema, pestañas, submenú del grupo activo y pie. Lee la cáscara que arma el backend. -->
 <!-- Autor: Luis Oyanader C + Claude -->
 <!-- Fecha: 2026-12-01 -->
 <script setup>
@@ -15,20 +15,18 @@ const aRuta = (href) => destino(href) ?? { path: '/', hash: '' };
 
 // El pie viene como un solo texto del backend: la fecha de generación y el aviso van en párrafos aparte.
 const pie = computed(() => (shell.value?.Footer ?? '').split(/(?<=\.)\s+/).filter(Boolean));
-const nav = ref(null);
-const abierto = ref(null);
 const movil = ref(false);
 const route = useRoute();
 
 const activo = (g) => g.Links.some((l) => l.Active);
-const cerrar = () => { abierto.value = null; movil.value = false; };
-const alternarGrupo = (i) => { abierto.value = abierto.value === i ? null : i; };
-const fuera = (e) => { if (nav.value && !nav.value.contains(e.target)) abierto.value = null; };
+// Los grupos de varias páginas ocupan una sola pestaña; sus páginas van en un submenú dentro de la vista.
+const submenu = computed(() => shell.value?.Groups.find((g) => g.Links.length > 1 && activo(g)));
+const cerrar = () => { movil.value = false; };
 const tecla = (e) => { if (e.key === 'Escape') cerrar(); };
 
 watch(() => route.fullPath, cerrar);
-onMounted(() => { document.addEventListener('click', fuera); document.addEventListener('keydown', tecla); });
-onBeforeUnmount(() => { document.removeEventListener('click', fuera); document.removeEventListener('keydown', tecla); });
+onMounted(() => document.addEventListener('keydown', tecla));
+onBeforeUnmount(() => document.removeEventListener('keydown', tecla));
 </script>
 
 <template>
@@ -52,27 +50,23 @@ onBeforeUnmount(() => { document.removeEventListener('click', fuera); document.r
       <p class="sub">{{ shell.Sub }}</p>
     </header>
 
-    <nav v-if="shell" ref="nav" class="tabs" aria-label="Secciones">
+    <nav v-if="shell" class="tabs" aria-label="Secciones">
       <button class="burger" type="button" :aria-expanded="movil" aria-controls="menu-lista" @click="movil = !movil">
         <span class="burger-icon" aria-hidden="true"></span>Menú
       </button>
       <ul id="menu-lista" :class="['menu', { open: movil }]">
-        <li v-for="(g, i) in shell.Groups" :key="i" class="item">
-          <RouterLink v-if="g.Links.length === 1" v-slot="{ href, navigate }" custom :to="aRuta(g.Links[0].Href)">
+        <li v-for="(g, i) in shell.Groups" :key="i">
+          <RouterLink v-slot="{ href, navigate }" custom :to="aRuta(g.Links[0].Href)">
             <a :class="['tab', { active: activo(g) }]" :href="href" :aria-current="activo(g) ? 'page' : undefined" @click="navigate">{{ g.Label || g.Links[0].Label }}</a>
           </RouterLink>
-          <template v-else>
-            <button :class="['tab', 'drop', { active: activo(g) }]" type="button" aria-haspopup="true" :aria-expanded="abierto === i" @click="alternarGrupo(i)">{{ g.Label }}</button>
-            <ul :class="['submenu', { open: abierto === i }]">
-              <li v-for="l in g.Links" :key="l.Href">
-                <RouterLink v-slot="{ href, navigate }" custom :to="aRuta(l.Href)">
-                  <a :class="['sublink', { active: l.Active }]" :href="href" :aria-current="l.Active ? 'page' : undefined" @click="navigate">{{ l.Label }}</a>
-                </RouterLink>
-              </li>
-            </ul>
-          </template>
         </li>
       </ul>
+    </nav>
+
+    <nav v-if="submenu" class="seg subnav" :aria-label="submenu.Label">
+      <RouterLink v-for="l in submenu.Links" :key="l.Href" v-slot="{ href, navigate }" custom :to="aRuta(l.Href)">
+        <a :class="{ active: l.Active }" :href="href" :aria-current="l.Active ? 'page' : undefined" @click="navigate">{{ l.Label }}</a>
+      </RouterLink>
     </nav>
 
     <div class="contenido"><slot /></div>

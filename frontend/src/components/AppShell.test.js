@@ -1,4 +1,4 @@
-// Pruebas de AppShell: cabecera, pestañas con RouterLink, botón de tema.
+// Pruebas de AppShell: cabecera, pestañas con RouterLink, submenú, botón de tema.
 //
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-01
@@ -29,7 +29,7 @@ async function montar() {
 describe('AppShell', () => {
   beforeEach(() => {
     store.clear();
-    document.documentElement.dataset.theme = 'dark';
+    document.documentElement.dataset.theme = 'light';
   });
 
   it('pinta la cáscara del backend y el contenido', async () => {
@@ -39,37 +39,35 @@ describe('AppShell', () => {
     expect(w.find('h2.section').text()).toBe('Titulo');
     expect(w.find('footer').text()).toBe('pie');
     expect(w.find('#contenido').exists()).toBe(true);
-    const enlaces = w.findAll('a.sublink');
+    const enlaces = w.findAll('.subnav a');
     expect(enlaces[0].classes()).toContain('active');
     expect(enlaces[0].attributes('aria-current')).toBe('page');
     expect(enlaces[1].attributes('href')).toBe('/etfq.html');
-    expect(w.find('button.tab').classes()).toContain('active');
+    expect(w.find('a.tab').classes()).toContain('active');
   });
 
-  it('el grupo se despliega al pulsar y se cierra con Escape', async () => {
+  it('un grupo de varias páginas es una sola pestaña, con submenú solo cuando está activo', async () => {
     shell.value = datos('index', 0);
     const w = await montar();
-    const btn = w.find('button.tab');
-    expect(btn.attributes('aria-expanded')).toBe('false');
-    await btn.trigger('click');
-    expect(btn.attributes('aria-expanded')).toBe('true');
-    expect(w.find('.submenu').classes()).toContain('open');
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(w.findAll('a.tab')).toHaveLength(1);
+    expect(w.find('a.tab').text()).toBe('Grupo');
+    expect(w.find('a.tab').attributes('href')).toBe('/index.html');
+    shell.value = datos('about', null);
     await flushPromises();
-    expect(btn.attributes('aria-expanded')).toBe('false');
+    expect(w.find('.subnav').exists()).toBe(false);
   });
 
   it('el botón de tema alterna claro / oscuro y lo recuerda', async () => {
     shell.value = datos('index', 0);
     const w = await montar();
     const btn = w.find('#theme');
-    expect(btn.text()).toContain('Claro');
-    await btn.trigger('click');
-    expect(document.documentElement.dataset.theme).toBe('light');
-    expect(store.get('theme')).toBe('light');
     expect(btn.text()).toContain('Oscuro');
     await btn.trigger('click');
     expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(store.get('theme')).toBe('dark');
     expect(btn.text()).toContain('Claro');
+    await btn.trigger('click');
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(btn.text()).toContain('Oscuro');
   });
 });

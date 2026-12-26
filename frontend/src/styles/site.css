@@ -50,30 +50,16 @@ nav.tabs {
   position: sticky; top: 0; z-index: 10; margin: 0 calc(var(--space-4) * -1) var(--space-2); padding: var(--space-1) var(--space-4) 0;
   background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
 }
-.menu, .submenu { list-style: none; margin: 0; padding: 0; }
+.menu { list-style: none; margin: 0; padding: 0; }
 .menu { display: flex; flex-wrap: wrap; gap: 0 2px; }
-.item { position: relative; }
 .burger { display: none; }
 .tab {
   display: block; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); padding: 8px 12px; margin-bottom: -1px;
   font: inherit; font-size: var(--fs-md); white-space: nowrap; cursor: pointer;
   border-radius: var(--radius-sm) var(--radius-sm) 0 0; transition: color .12s ease, background-color .12s ease, border-color .12s ease;
 }
-.tab:hover, .tab[aria-expanded='true'] { color: var(--fg); background: var(--accent-soft); text-decoration: none; }
+.tab:hover { color: var(--fg); background: var(--accent-soft); text-decoration: none; }
 .tab.active { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
-.tab.drop::after {
-  content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 0 3px 8px; border: solid currentColor; border-width: 0 1.5px 1.5px 0;
-  transform: rotate(45deg); transition: transform .15s ease;
-}
-.tab.drop[aria-expanded='true']::after { transform: rotate(225deg) translate(-2px, -2px); }
-.submenu {
-  display: none; position: absolute; top: 100%; left: 0; min-width: 190px; padding: var(--space-1); background: var(--card);
-  border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
-}
-.submenu.open { display: block; }
-.sublink { display: block; padding: 7px 12px; border-radius: var(--radius-sm); color: var(--fg); font-size: var(--fs-md); white-space: nowrap; }
-.sublink:hover { background: var(--accent-soft); text-decoration: none; }
-.sublink.active { color: var(--accent); font-weight: 600; box-shadow: inset 2px 0 0 var(--accent); }
 footer { margin-top: 40px; padding-top: var(--space-4); border-top: 1px solid var(--line); color: var(--muted); font-size: var(--fs-sm); max-width: 100ch; }
 footer p { margin: 0 0 var(--space-1); }
 footer p.aviso { color: var(--fg); opacity: .8; }
@@ -92,14 +78,17 @@ input, select {
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 4px 8px; color: var(--fg);
 }
 .seg { display: inline-flex; }
-.seg button, .btn, #theme {
+.seg button, .seg a, .btn, #theme {
   background: var(--card); border: 1px solid var(--line); padding: 4px 12px; color: var(--fg); cursor: pointer; font: inherit;
 }
-.seg button:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
-.seg button:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; margin-left: -1px; }
+.seg button:first-child, .seg a:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+.seg button:last-child, .seg a:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; margin-left: -1px; }
+.seg a + a { margin-left: -1px; }
 .seg button:only-child { border-radius: var(--radius-sm); }
-.seg button.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.seg button.active, .seg a.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn, #theme { border-radius: var(--radius-sm); }
+.seg a:hover { text-decoration: none; }
+.subnav { display: flex; flex-wrap: wrap; row-gap: var(--space-1); margin: var(--space-3) 0; }
 .btn:disabled { opacity: .4; cursor: default; }
 
 .wrap { position: relative; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); }
@@ -167,10 +156,6 @@ td.name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
   .menu.open { display: flex; }
   .tab { width: 100%; text-align: left; min-height: 44px; border-bottom: 0; border-left: 3px solid transparent; border-radius: var(--radius-sm); margin: 0; }
   .tab.active { border-left-color: var(--accent); }
-  .tab.drop { pointer-events: none; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .08em; min-height: 32px; padding-bottom: 0; }
-  .tab.drop::after { display: none; }
-  .submenu { display: block; position: static; min-width: 0; padding: 0 0 var(--space-1) var(--space-3); background: none; border: 0; box-shadow: none; }
-  .sublink { padding: 11px 12px; }
 }
 @media (max-width: 640px) {
   .page { padding-left: max(var(--space-4), env(safe-area-inset-left)); padding-right: max(var(--space-4), env(safe-area-inset-right)); }
@@ -183,7 +168,8 @@ td.name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
   .filters input, .filters select { font-size: var(--fs-md); min-height: 34px; }
   .filters input[type='number'] { width: 64px; }
   .btn, #theme, .seg button { min-height: 40px; }
-  .corner .btn { padding: 6px 12px; font-size: var(--fs-md); }
+  .corner { flex-wrap: wrap; gap: 6px; }
+  .corner .btn { display: inline-flex; align-items: center; padding: 6px 9px; font-size: var(--fs-md); white-space: nowrap; }
   th, td { padding: 6px 10px; }
   /* La primera columna queda fija al desplazar la tabla de lado */
   .wrap th:first-child, .wrap td:first-child { position: sticky; left: 0; z-index: 1; background: var(--card); box-shadow: 1px 0 0 var(--line); }
@@ -217,6 +203,10 @@ td.name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
   .pager { justify-content: center; }
   .seg { display: flex; width: 100%; }
   .seg button { flex: 1; padding: 4px 6px; }
+  /* El submenú puede partirse en dos filas: cada botón va separado y con sus propias esquinas. */
+  .subnav { gap: var(--space-1); }
+  .subnav a, .subnav a:first-child, .subnav a:last-child { margin-left: 0; border-radius: var(--radius-sm); }
+  .seg a { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 4px 10px; }
   .controls .grow { flex-basis: 100%; }
   .chart .tick { font-size: 15px; }
   .hint { width: 18px; height: 18px; font-size: var(--fs-xs); }

@@ -1,16 +1,13 @@
-// Pruebas de useTheme: alterna data-theme y lo guarda; sin preferencia guardada sigue al sistema.
+// Pruebas de useTheme: alterna data-theme y lo guarda; no depende del tema del sistema.
 //
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-04
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-let cambioSistema;
-
 async function cargar(inicial = 'dark') {
   vi.resetModules();
   document.documentElement.dataset.theme = inicial;
-  vi.stubGlobal('matchMedia', () => ({ addEventListener: (_, cb) => (cambioSistema = cb) }));
   return (await import('./useTheme.js')).useTheme();
 }
 
@@ -38,17 +35,6 @@ describe('useTheme', () => {
     expect(document.documentElement.dataset.theme).toBe('dark');
   });
 
-  it('sigue los cambios del sistema solo sin preferencia guardada', async () => {
-    const t = await cargar('dark');
-    cambioSistema({ matches: false });
-    expect(t.tema.value).toBe('light');
-    expect(document.documentElement.dataset.theme).toBe('light');
-
-    localStorage.setItem('theme', 'dark');
-    cambioSistema({ matches: true });
-    expect(t.tema.value).toBe('light');
-  });
-
   it('funciona aunque localStorage falle', async () => {
     const t = await cargar('dark');
     const falla = () => {
@@ -57,7 +43,6 @@ describe('useTheme', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(falla);
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(falla);
     expect(() => t.alternar()).not.toThrow();
-    cambioSistema({ matches: false });
     expect(t.tema.value).toBe('light');
   });
 });
