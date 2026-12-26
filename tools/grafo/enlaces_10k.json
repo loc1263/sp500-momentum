@@ -1089,12 +1089,20 @@
   "t": "suministra",
   "o_cik": 1047127,
   "d_cik": 1730168,
-  "p": 4,
-  "informes": 2,
+  "p": 5,
+  "informes": 3,
   "bilateral": false,
-  "fuertes": 2,
-  "ultima": "2025-12-18",
+  "fuertes": 3,
+  "ultima": "2026-12-16",
   "ev": [
+   {
+    "doc": "AVGO",
+    "form": "10-K",
+    "fecha": "2026-12-16",
+    "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm",
+    "frase": "We use third-party CMs for a significant majority of our assembly and test operations, including TSMC, Advanced Semiconductor Engineering, Inc., Foxconn Technology Group, Amkor Technology, Inc. and Siliconware Precision Industries Co., Ltd.",
+    "fuerte": true
+   },
    {
     "doc": "AVGO",
     "form": "10-K",
@@ -2677,7 +2685,7 @@
   "t": "suministra",
   "o_cik": 1730168,
   "d_cik": 1137789,
-  "p": 1,
+  "p": 0,
   "informes": 3,
   "bilateral": false,
   "fuertes": 0,
@@ -2715,12 +2723,20 @@
   "t": "compite",
   "o_cik": 1730168,
   "d_cik": 1046179,
-  "p": 2,
-  "informes": 2,
+  "p": 3,
+  "informes": 3,
   "bilateral": false,
   "fuertes": 0,
-  "ultima": "2025-12-18",
+  "ultima": "2026-12-16",
   "ev": [
+   {
+    "doc": "AVGO",
+    "form": "10-K",
+    "fecha": "2026-12-16",
+    "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm",
+    "frase": "However, TSMC also fabricates wafers for other companies, including some of our competitors, and could choose or be required to materially prioritize capacity for other customers or reduce or eliminate deliveries to us on short notice.",
+    "fuerte": false
+   },
    {
     "doc": "AVGO",
     "form": "10-K",
@@ -8026,6 +8042,28 @@
   ]
  },
  {
+  "o": "NVDA",
+  "d": "SNPS",
+  "t": "suministra",
+  "o_cik": 1045810,
+  "d_cik": 883241,
+  "p": 1,
+  "informes": 1,
+  "bilateral": false,
+  "fuertes": 0,
+  "ultima": "2026-12-17",
+  "ev": [
+   {
+    "doc": "SNPS",
+    "form": "10-K",
+    "fecha": "2026-12-17",
+    "url": "https://www.sec.gov/Archives/edgar/data/883241/000088324126000027/snps-20261031.htm",
+    "frase": "Net cash used in financing activities for fiscal 2026, consisted of the repayment of the remaining $3.5 billion of the Term Loan, purchases of treasury stock of $1.3 billion, partially offset by net proceeds of $2.0 billion from the sale of our common stock pursuant to a securities purchase agreement with NVIDIA Corporation.",
+    "fuerte": false
+   }
+  ]
+ },
+ {
   "o": "NXPI",
   "d": "AAPL",
   "t": "suministra",
@@ -8477,12 +8515,20 @@
   "t": "suministra",
   "o_cik": 883241,
   "d_cik": 789019,
-  "p": 2,
-  "informes": 2,
+  "p": 3,
+  "informes": 3,
   "bilateral": false,
   "fuertes": 0,
-  "ultima": "2025-12-22",
+  "ultima": "2026-12-17",
   "ev": [
+   {
+    "doc": "SNPS",
+    "form": "10-K",
+    "fecha": "2026-12-17",
+    "url": "https://www.sec.gov/Archives/edgar/data/883241/000088324126000027/snps-20261031.htm",
+    "frase": "Our Synopsys Cloud offering provides customers additional options for accessing our EDA products in their own cloud environments and in the industry’s first EDA Software-as-a-Service solution developed in partnership with Microsoft Azure.",
+    "fuerte": false
+   },
    {
     "doc": "SNPS",
     "form": "10-K",
@@ -8553,12 +8599,20 @@
   "t": "suministra",
   "o_cik": 1137789,
   "d_cik": 1730168,
-  "p": -1,
-  "informes": 2,
+  "p": 0,
+  "informes": 3,
   "bilateral": false,
   "fuertes": 0,
-  "ultima": "2025-12-18",
+  "ultima": "2026-12-16",
   "ev": [
+   {
+    "doc": "AVGO",
+    "form": "10-K",
+    "fecha": "2026-12-16",
+    "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm",
+    "frase": "Fiscal Year 2024 (In millions) Pro forma revenue$52,188 Pro forma net income $6,473 Other Acquisitions On April 23, 2024, we acquired certain assets related to the design, development, and manufacture of System-on-Chip (“SoC”) operations of Seagate Technology Holdings plc for $600 million.",
+    "fuerte": false
+   },
    {
     "doc": "AVGO",
     "form": "10-K",
@@ -9085,12 +9139,20 @@
   "t": "suministra",
   "o_cik": 1046179,
   "d_cik": 1730168,
-  "p": 4,
-  "informes": 2,
+  "p": 5,
+  "informes": 3,
   "bilateral": false,
-  "fuertes": 2,
-  "ultima": "2025-12-18",
+  "fuertes": 3,
+  "ultima": "2026-12-16",
   "ev": [
+   {
+    "doc": "AVGO",
+    "form": "10-K",
+    "fecha": "2026-12-16",
+    "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm",
+    "frase": "We use third-party CMs for a significant majority of our assembly and test operations, including TSMC, Advanced Semiconductor Engineering, Inc., Foxconn Technology Group, Amkor Technology, Inc. and Siliconware Precision Industries Co., Ltd.",
+    "fuerte": true
+   },
    {
     "doc": "AVGO",
     "form": "10-K",
@@ -9126,16 +9188,8 @@
    {
     "doc": "AVGO",
     "form": "10-K",
-    "fecha": "2025-12-18",
-    "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016825000121/avgo-20251102.htm",
-    "frase": "The majority of our front-end wafer manufacturing operations is outsourced to external foundries, including Taiwan Semiconductor Manufacturing Company Limited (“TSMC”).",
-    "fuerte": false
-   },
-   {
-    "doc": "AVGO",
-    "form": "10-K",
-    "fecha": "2024-12-20",
-    "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016824000139/avgo-20241103.htm",
+    "fecha": "2026-12-16",
+    "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm",
     "frase": "The majority of our front-end wafer manufacturing operations is outsourced to external foundries, including Taiwan Semiconductor Manufacturing Company Limited (“TSMC”).",
     "fuerte": false
    }

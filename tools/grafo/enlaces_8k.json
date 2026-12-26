@@ -124,6 +124,38 @@
   ]
  },
  {
+  "o": "AMZN",
+  "d": "VST",
+  "t": "acuerdo",
+  "o_cik": 1018724,
+  "d_cik": 1692819,
+  "p": 4,
+  "informes": 1,
+  "bilateral": false,
+  "fuertes": 1,
+  "ultima": "2026-12-21",
+  "ev": [
+   {
+    "doc": "VST",
+    "form": "8-K",
+    "fecha": "2026-12-21",
+    "acc": "000114036126048913",
+    "url": "https://www.sec.gov/Archives/edgar/data/1692819/000114036126048913/ef20088225_8k.htm",
+    "frase": "In December 2026, Vistra Corp. (“Vistra” or the “Company”) announced that it has entered into a 20-year agreement (“Agreement”) with Amazon, pursuant to which the Company has agreed to supply Amazon with a total of 1,872 MW of carbon-free energy, capacity, and attributes from the Company’s Beaver Valley nuclear power plant.",
+    "fuerte": true
+   },
+   {
+    "doc": "VST",
+    "form": "8-K",
+    "fecha": "2026-12-21",
+    "acc": "000114036126048913",
+    "url": "https://www.sec.gov/Archives/edgar/data/1692819/000114036126048913/ef20088225_8k.htm",
+    "frase": "The Company also entered into a Funding Development Agreement (“FDA”) with Amazon to evaluate the feasibility of constructing a 960-MW X-energy Inc. (Nasdaq:XE) small modular nuclear reactor project at the Beaver Valley site, along with a Joint Development Agreement (“JDA”) with X-energy.",
+    "fuerte": true
+   }
+  ]
+ },
+ {
   "o": "APLD",
   "d": "CRWV",
   "t": "acuerdo",
@@ -853,7 +885,7 @@
     "fecha": "2025-02-03",
     "acc": "000119312525019294",
     "url": "https://www.sec.gov/Archives/edgar/data/106040/000119312525019294/d922460d8k.htm",
-    "frase": "Ltd. (“SDSS”) As discussed in Note 5, “Supplemental Financial Statement Data,” in the Notes to Condensed Combined Financial Statements, in March 2024, WDC entered into an agreement to sell 80% of the equity interest in SanDisk China Limited (“SanDisk China”) to JCET, a third-party contract manufacturing company.",
+    "frase": "Ltd. (SDSS) As discussed in Note 5, Supplemental Financial Statement Data, in the Notes to Condensed Combined Financial Statements, in March 2024, WDC entered into an agreement to sell 80% of the equity interest in SanDisk China Limited (SanDisk China) to JCET, a third-party contract manufacturing company.",
     "fuerte": true
    },
    {
@@ -862,7 +894,7 @@
     "fecha": "2025-02-03",
     "acc": "000119312525019294",
     "url": "https://www.sec.gov/Archives/edgar/data/106040/000119312525019294/d922460d8k.htm",
-    "frase": "Agreement to Sell a Majority Interest in our Parent’s Subsidiary In March 2024, SanDisk China (an indirect wholly owned subsidiary of WDC) entered into an Equity Purchase Agreement to sell 80% of its equity interest in SanDisk Semiconductor (Shanghai) Co.",
+    "frase": "Agreement to Sell a Majority Interest in our Parents Subsidiary In March 2024, SanDisk China (an indirect wholly owned subsidiary of WDC) entered into an Equity Purchase Agreement to sell 80% of its equity interest in SanDisk Semiconductor (Shanghai) Co.",
     "fuerte": true
    }
   ]
