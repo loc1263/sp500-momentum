@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use super::evaluator::money;
 use super::fmt::{es_num, esc};
 use crate::evaluator::{Company, Statement};
-use crate::gojson::fixed;
+use crate::jsonnum::fixed;
 
 const W: f64 = 800.0;
 const H: f64 = 400.0;

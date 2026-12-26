@@ -13,7 +13,7 @@ use rohoo::{parallel_map, Client};
 use super::empresas::{empresas, guardar_empresas, simbolo_yahoo, simbolos};
 use super::{escribir_csv, miles, Informe, Opciones, FILE_EMPRESAS, FILE_PRECIOS, FILE_REFERENCIAS, FILE_SPLITS};
 use crate::config::Config;
-use crate::gojson;
+use crate::jsonnum;
 use crate::pricecache::{Cache, Chart};
 use crate::{errs, logx};
 
@@ -29,7 +29,7 @@ struct Serie {
 
 /// Convierte el historial de la caché de precios; ya viene sin las sesiones con cierre o cierre ajustado incompletos.
 fn serie_precios(ch: Chart) -> Serie {
-    let splits: BTreeMap<String, String> = ch.splits.iter().map(|(d, r)| (d.clone(), gojson::fixed(*r))).collect();
+    let splits: BTreeMap<String, String> = ch.splits.iter().map(|(d, r)| (d.clone(), jsonnum::fixed(*r))).collect();
     Serie { fechas: ch.dates, close: ch.close, adj: ch.adj, splits: splits.into_iter().collect() }
 }
 

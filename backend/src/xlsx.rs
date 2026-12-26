@@ -11,7 +11,7 @@ use anyhow::Result;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 
-use crate::gojson;
+use crate::jsonnum;
 
 /// Color de una celda: el de un nivel (Good, Warn, Bad) o el de un encabezado (Head, HeadGreen).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -199,7 +199,7 @@ fn sheet_xml(sh: &Sheet, st: &mut Styles) -> String {
     if !sh.widths.is_empty() {
         b.push_str("<cols>");
         for (i, w) in sh.widths.iter().enumerate() {
-            b.push_str(&format!(r#"<col min="{0}" max="{0}" width="{1}" customWidth="1"/>"#, i + 1, gojson::fixed(*w)));
+            b.push_str(&format!(r#"<col min="{0}" max="{0}" width="{1}" customWidth="1"/>"#, i + 1, jsonnum::fixed(*w)));
         }
         b.push_str("</cols>");
     }
@@ -214,7 +214,7 @@ fn sheet_xml(sh: &Sheet, st: &mut Styles) -> String {
             let r = format!("{}{}", column(ci), ri + 1);
             let s = st.of(&c.format, c.tone);
             match &c.value {
-                Value::Num(v) => b.push_str(&format!(r#"<c r="{r}" s="{s}"><v>{}</v></c>"#, gojson::fixed(*v))),
+                Value::Num(v) => b.push_str(&format!(r#"<c r="{r}" s="{s}"><v>{}</v></c>"#, jsonnum::fixed(*v))),
                 Value::Text(t) => b.push_str(&format!(r#"<c r="{r}" s="{s}" t="inlineStr"><is><t xml:space="preserve">{}</t></is></c>"#, escape(t))),
                 Value::Blank if c.tone != Tone::None => b.push_str(&format!(r#"<c r="{r}" s="{s}"/>"#)),
                 Value::Blank => {}

@@ -15,7 +15,7 @@ pub mod errs;
 pub mod etf;
 pub mod evaluator;
 pub mod etfq;
-pub mod gojson;
+pub mod jsonnum;
 pub mod grafo;
 pub mod history;
 pub mod jsonio;

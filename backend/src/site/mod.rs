@@ -24,7 +24,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::report::Report;
-use crate::{etfq as etfq_data, gojson, momentum as momentum_data, visor as visor_data};
+use crate::{etfq as etfq_data, jsonnum, momentum as momentum_data, visor as visor_data};
 
 use shell::Meta;
 
@@ -92,7 +92,7 @@ pub fn load_inputs(p: &Paths) -> Result<Inputs> {
 }
 
 /// Escribe el valor con el HTML sin escapar: números `1` y no `1.0`, un salto de línea al final.
-pub fn go_json(v: &Value) -> String {
+pub fn to_json(v: &Value) -> String {
     let mut out = String::new();
     write_value(v, &mut out);
     out.push('\n');
@@ -104,10 +104,10 @@ fn write_value(v: &Value, out: &mut String) {
         Value::Null => out.push_str("null"),
         Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
         Value::Number(n) => match n.as_f64().filter(|_| n.is_f64()) {
-            Some(f) => out.push_str(&gojson::num(f)),
+            Some(f) => out.push_str(&jsonnum::num(f)),
             None => out.push_str(&n.to_string()),
         },
-        Value::String(s) => out.push_str(&gojson::string(s).replace('\u{2028}', "\\u2028").replace('\u{2029}', "\\u2029")),
+        Value::String(s) => out.push_str(&jsonnum::string(s).replace('\u{2028}', "\\u2028").replace('\u{2029}', "\\u2029")),
         Value::Array(a) => {
             out.push('[');
             for (i, x) in a.iter().enumerate() {
@@ -124,7 +124,7 @@ fn write_value(v: &Value, out: &mut String) {
                 if i > 0 {
                     out.push(',');
                 }
-                out.push_str(&gojson::string(k));
+                out.push_str(&jsonnum::string(k));
                 out.push(':');
                 write_value(x, out);
             }
@@ -186,12 +186,12 @@ impl Builder {
     pub(crate) fn write(&self, file: &str, name: &str, tab_id: &str, body: Value) -> Result<()> {
         let page = shell::shell(name, tab_id, &self.meta, &self.fallback, body);
         let path = self.data.join(format!("{}.json", file.strip_suffix(".html").unwrap_or(file)));
-        write_file(&path, go_json(&page).as_bytes())
+        write_file(&path, to_json(&page).as_bytes())
     }
 
     /// Escribe public/<rel> como JSON: los archivos que el navegador pide por fetch cuando hacen falta, en lugar de bajar todo junto.
     pub(crate) fn write_public(&self, rel: &str, v: &Value) -> Result<()> {
-        write_file(&self.public.join(rel), go_json(v).as_bytes())
+        write_file(&self.public.join(rel), to_json(v).as_bytes())
     }
 
     pub(crate) fn table_rows(&self, name: &str, rows: &[table::Row]) -> Result<()> {
@@ -216,9 +216,9 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn go_style_json() {
+    fn compact_json() {
         let v = json!({"a": 1.0, "b": [1, 2.5, null], "c": "x<y>&\u{2028}", "d": 1e-7});
-        assert_eq!(go_json(&v), "{\"a\":1,\"b\":[1,2.5,null],\"c\":\"x<y>&\\u2028\",\"d\":1e-7}\n");
+        assert_eq!(to_json(&v), "{\"a\":1,\"b\":[1,2.5,null],\"c\":\"x<y>&\\u2028\",\"d\":1e-7}\n");
     }
 
     #[test]

@@ -6,7 +6,7 @@
 
 use std::cmp::Ordering;
 
-use crate::gojson;
+use crate::jsonnum;
 use crate::visor;
 
 pub const ND: &str = "n/d";
@@ -77,7 +77,7 @@ pub fn num_class(p: Option<f64>) -> String {
 
 /// Valor crudo para ordenar (data-v): decimal con punto, sin formato.
 pub fn fnum(v: f64) -> String {
-    gojson::fixed(v)
+    jsonnum::fixed(v)
 }
 
 pub fn v_of(p: Option<f64>) -> String {

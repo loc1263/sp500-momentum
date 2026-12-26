@@ -60,7 +60,7 @@ mod tests {
     }
 
     #[test]
-    fn add_months_overflow_overflows_like_go() {
+    fn add_months_overflows_into_next_month() {
         assert_eq!(day(add_months_overflow(must_parse("2026-03-31"), -1)), "2026-03-03");
         assert_eq!(day(add_months_overflow(must_parse("2026-12-18"), -6)), "2026-06-18");
         assert_eq!(day(add_months_overflow(must_parse("2024-02-29"), -12)), "2023-03-01");

@@ -17,7 +17,7 @@ use super::empresas::{empresas, simbolo_yahoo};
 use super::sec_http::ClienteSec;
 use super::{escribir_csv, miles, Informe, Opciones, FECHA, FILE_ACCIONES, FILE_FUNDAMENTALES};
 use crate::config::{self, Config, FundPeriod, Panel};
-use crate::{dateutil, errs, gojson};
+use crate::{dateutil, errs, jsonnum};
 
 // ---- companyfacts de la SEC -------------------------------------------------------------------------------------------------
 
@@ -59,7 +59,7 @@ impl Hecho {
             return None;
         }
         if v.contains(['.', 'e', 'E']) {
-            return v.parse::<f64>().ok().map(gojson::fixed);
+            return v.parse::<f64>().ok().map(jsonnum::fixed);
         }
         Some(v.to_string())
     }

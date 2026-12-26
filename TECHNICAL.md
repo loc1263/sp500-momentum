@@ -1,7 +1,7 @@
 # Documentación técnica
 
 Detalle de funcionamiento, comandos, configuración, base de datos y códigos de error de
-`sp500-momentum-top-n-golang`. Para instalar y ejecutar el proyecto, ver el [README](README.md); para los paquetes del
+`sp500-momentum`. Para instalar y ejecutar el proyecto, ver el [README](README.md); para los paquetes del
 backend y el rendimiento, [`backend/README.md`](backend/README.md).
 
 ## Cómo funciona
@@ -761,11 +761,11 @@ renumeran; todo aviso o error usa `CODIGO.Msg("texto")` o `CODIGO.Errorf(...)`, 
 
 ## Publicación (GitHub Actions y Pages)
 
-`.github/workflows/deploy.yml` corre en días hábiles después del cierre de EE. UU., a mano (`workflow_dispatch`) y en cada
+`.github/workflows/deploy.yml` corre de lunes a viernes a las 20:00 de Nueva York, a mano (`workflow_dispatch`) y en cada
 push a `main`:
 
 1. Restaura la base SQLite desde el caché de Actions (`backend/data`), corre los tests y el pipeline.
-2. Hace commit de `backend/history/history.json` si cambió (el commit del bot no
+2. Hace commit de `backend/history/history.json` y `seguimiento.json` si cambiaron (el commit del bot no
    dispara otra ejecución).
 3. Arma el sitio (Vue + Vite) (`npm ci && npm test && npm run build` en `frontend/`, con `SITE_BASE` según el nombre del repositorio) y publica `frontend/dist` en GitHub Pages.
 

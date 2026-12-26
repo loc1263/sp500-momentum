@@ -7,7 +7,8 @@ name: Actualizar datos y publicar
 # exige identificarse. Es el mismo secret que usa grafo.yml. Sin él, el paso del panel avisa y se omite, y el resto del sitio se publica igual.
 on:
   schedule:
-    - cron: "30 22 * * 1-5" # días hábiles, después del cierre de EE. UU. (hora UTC)
+    - cron: "0 20 * * 1-5" # lunes a viernes a las 20:00 de Nueva York, después del cierre
+      timezone: "America/New_York"
   workflow_dispatch:
   push:
     branches: [main]
@@ -59,6 +60,7 @@ jobs:
         working-directory: backend
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          TZ: America/New_York # la fecha del día es la de la bolsa, no la de UTC
         run: |
           cargo build --release --locked
           ./target/release/topwx pipeline
@@ -66,7 +68,7 @@ jobs:
       - name: Detectar cambios en el historial
         id: historial
         run: |
-          if [ -n "$(git status --porcelain -- backend/history/history.json)" ]; then
+          if [ -n "$(git status --porcelain -- backend/history)" ]; then
             echo "cambio=si" >> "$GITHUB_OUTPUT"
           else
             echo "Sin cambios en el historial."
@@ -78,7 +80,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: historial
-          path: backend/history/history.json
+          path: |
+            backend/history/history.json
+            backend/history/seguimiento.json
           retention-days: 1
           if-no-files-found: error
 
@@ -103,7 +107,7 @@ jobs:
         with:
           path: frontend/dist
 
-  # Único job con permiso de escritura: solo copia el history.json que dejó el pipeline y lo sube a git; no ejecuta código del proyecto.
+  # Único job con permiso de escritura: solo copia el historial que dejó el pipeline y lo sube a git; no ejecuta código del proyecto.
   historial:
     needs: build
     if: needs.build.outputs.historial == 'si'
@@ -121,7 +125,7 @@ jobs:
 
       - name: Guardar historial en git
         run: |
-          git add backend/history/history.json
+          git add backend/history/history.json backend/history/seguimiento.json
           if git diff --cached --quiet; then
             echo "Sin cambios en el historial."
             exit 0

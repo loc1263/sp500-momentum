@@ -22,7 +22,7 @@ use crate::xlsx::{self, Tone};
 
 const FULL_TABLE_FILE: &str = "tablas/evaluador-completo.json";
 const XLSX_FILE: &str = "evaluador.xlsx";
-const XLSX_NOTE: &str = "Información de la página https://loc1263.github.io/sp500-momentum-top-n-golang/evaluador.html";
+const XLSX_NOTE: &str = "Información de la página https://loc1263.github.io/sp500-momentum/evaluador.html";
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
@@ -197,7 +197,7 @@ fn spark_svg(values: &[Option<f64>], years: &[String], label: &str) -> String {
     let y = |v: f64| BOTTOM - (v - low_v) / (high_v - low_v) * (BOTTOM - TOP);
     let mut b = format!(r#"<svg viewBox="0 0 300 72" role="img" aria-label="Evolución de {}: {}">"#, esc(label), esc(&years.join(", ")));
     for g in [TOP, (TOP + BOTTOM) / 2.0, BOTTOM] {
-        b.push_str(&format!(r#"<line class="grid" x1="0" x2="300" y1="{0}" y2="{0}"/>"#, crate::gojson::fixed(g)));
+        b.push_str(&format!(r#"<line class="grid" x1="0" x2="300" y1="{0}" y2="{0}"/>"#, crate::jsonnum::fixed(g)));
     }
     if lo < 0.0 && hi > 0.0 {
         b.push_str(&format!(r#"<line class="zero" x1="0" x2="300" y1="{0:.1}" y2="{0:.1}"/>"#, y(0.0)));

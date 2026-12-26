@@ -69,7 +69,7 @@ fn sprint_f64(x: f64) -> String {
     if exp < -4 || exp >= 6 {
         return format!("{mant}e{}{:02}", if exp < 0 { '-' } else { '+' }, exp.abs());
     }
-    crate::gojson::fixed(x)
+    crate::jsonnum::fixed(x)
 }
 
 /// Entero con el separador de miles «.» del locale «es», solo desde 5 dígitos (5122, 12.345).

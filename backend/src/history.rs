@@ -11,7 +11,7 @@ use rusqlite::{params, Connection};
 use serde::Deserialize;
 
 use crate::config::Config;
-use crate::gojson::{num, string};
+use crate::jsonnum::{num, string};
 use crate::db;
 
 const VERSION: i64 = 2;

@@ -1,11 +1,11 @@
-# sp500-momentum-top-n-golang
+# sp500-momentum
 
 **Momentum y Scores.** Estrategia de momentum residual sobre el S&P 500: cada mes se eligen las acciones que más subieron
 entre 12 y 2 meses atrás una vez descontado lo que explican el mercado, el tamaño y el valor, y se ponderan por el inverso de
 su volatilidad (carteras de 10 y de 20 acciones). El proyecto muestra qué elegiría hoy esa estrategia en un sitio web
 estático, con cada tabla descargable en CSV. Además rankea ETFs y acciones con un modelo por score, para EE. UU.
 
-**Ver el sitio: https://loc1263.github.io/sp500-momentum-top-n-golang/** (se actualiza solo cada día hábil).
+**Ver el sitio: https://loc1263.github.io/sp500-momentum/** (se actualiza solo cada día hábil).
 
 > **Aviso:** es una herramienta de análisis, no una recomendación de inversión. No incluye comisiones ni impuestos y tiene
 > sesgos de datos (ver [Limitaciones](TECHNICAL.md#limitaciones)).
@@ -35,8 +35,8 @@ La barra de pestañas tiene nueve grupos: **Momentum** (Momentum residual), **ET
 ## Cómo ejecutarlo
 
 ```
-git clone https://github.com/loc1263/sp500-momentum-top-n-golang.git
-cd sp500-momentum-top-n-golang/backend
+git clone https://github.com/loc1263/sp500-momentum.git
+cd sp500-momentum/backend
 ```
 
 **1. Generar los datos** (la primera vez tarda varios minutos; luego solo actualiza lo que falta)
