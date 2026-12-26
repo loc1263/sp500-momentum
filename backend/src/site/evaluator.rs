@@ -42,7 +42,7 @@ pub struct Section {
     pub labels: [String; 3],
 }
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct MetricDef {
     pub name: String,
@@ -292,7 +292,7 @@ fn list_page(p: &Payload) -> (Value, Vec<Row>) {
     }
     sectors.sort_by(|a, b| collate_es(a, b));
     let verdicts: Vec<Value> = [Level::Good, Level::Warn, Level::Bad, Level::Na].iter().map(|l| option(lv(*l), verdict_text(*l), false)).collect();
-    let mut cols = vec![
+    let cols = vec![
         Tcol::new("Ticker", false, "asc"),
         Tcol::new("Empresa", false, "asc"),
         Tcol::new("Sector", false, "asc"),
@@ -316,7 +316,7 @@ fn list_page(p: &Payload) -> (Value, Vec<Row>) {
     let body = json!({
         "Total": p.companies.len(), "Universes": parts.join(" · "), "Date": p.generated_at.chars().take(10).collect::<String>(),
         "Categories": p.sections.len(), "UniverseOp": nv(universe_opts), "Sectors": strings(&sectors), "Verdicts": verdicts,
-        "Cols": cols_json(&std::mem::take(&mut cols)), "CatCols": nv(cat_cols), "ColSpan": col_span,
+        "Cols": cols_json(&cols), "CatCols": nv(cat_cols), "ColSpan": col_span,
     });
     (body, rows)
 }
@@ -328,7 +328,7 @@ fn pill(level: Level, text: &str) -> Value {
 }
 
 fn new_metric(m: &Metric, cat: &Category, section: &Section, p: &Payload, fin: &str) -> Value {
-    let md = p.metrics.get(&m.id).cloned_default();
+    let md = p.metrics.get(&m.id).cloned().unwrap_or_default();
     let spark = if m.series.is_empty() { String::new() } else { spark_svg(&m.series, &cat.years, &md.name) };
     let (mut has_range, mut left, mut lo, mut hi) = (false, String::new(), String::new(), String::new());
     if let (Some(low), Some(high), Some(value)) = (m.low, m.high, m.value) {
@@ -341,27 +341,17 @@ fn new_metric(m: &Metric, cat: &Category, section: &Section, p: &Payload, fin: &
         "Spark": spark, "HasRange": has_range, "Left": left, "Lo": lo, "Hi": hi, "Note": m.note})
 }
 
-trait ClonedDefault {
-    fn cloned_default(self) -> MetricDef;
-}
-
-impl ClonedDefault for Option<&MetricDef> {
-    fn cloned_default(self) -> MetricDef {
-        self.map(|d| MetricDef { name: d.name.clone(), unit: d.unit.clone(), why: d.why.clone() }).unwrap_or_default()
-    }
-}
-
 fn new_peers(ticker: &str, t: &PeerTable, p: &Payload) -> Value {
     let heads: Vec<Value> = t.tickers.iter().enumerate().map(|(i, tk)| json!({"Ticker": tk, "Name": t.names.get(i).unwrap_or(tk)})).collect();
     let value = |id: &str, v: Option<f64>| match v {
         None => "—".to_string(),
-        Some(_) => format_metric(&Metric { id: id.into(), value: v, level: Level::Na, label: String::new(), text: String::new(), note: String::new(), series: vec![], low: None, high: None }, &p.metrics.get(id).cloned_default(), ""),
+        Some(_) => format_metric(&Metric { id: id.into(), value: v, level: Level::Na, label: String::new(), text: String::new(), note: String::new(), series: vec![], low: None, high: None }, &p.metrics.get(id).cloned().unwrap_or_default(), ""),
     };
     let rows: Vec<Value> = t
         .rows
         .iter()
         .map(|r| {
-            let md = p.metrics.get(&r.id).cloned_default();
+            let md = p.metrics.get(&r.id).cloned().unwrap_or_default();
             let values: Vec<Value> = r.values.iter().enumerate().map(|(i, v)| json!({"Text": value(&r.id, *v), "Best": r.best == i as i64})).collect();
             let text = match r.level {
                 Level::Na => "—",
@@ -493,7 +483,7 @@ fn evaluator_sheet(p: &Payload) -> xlsx::Sheet {
     }
     let title: HashMap<&str, &str> = p.sections.iter().map(|s| (s.id.as_str(), s.title.as_str())).collect();
     for (section, id) in &cols {
-        let def = p.metrics.get(id).cloned_default();
+        let def = p.metrics.get(id).cloned().unwrap_or_default();
         let mut name = if def.name.is_empty() { id.clone() } else { def.name.clone() };
         let u = header_unit(&def.unit);
         if !u.is_empty() {

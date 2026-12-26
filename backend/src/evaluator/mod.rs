@@ -67,7 +67,6 @@ pub struct Payload {
     pub universes: Vec<UniverseInfo>,
     pub sections: Vec<SectionInfo>,
     pub metrics: BTreeMap<&'static str, MetricDef>,
-    pub glossary: BTreeMap<&'static str, &'static str>,
     pub companies: Vec<Company>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub missing: BTreeMap<String, Vec<String>>,
@@ -163,7 +162,6 @@ pub fn build(mut cs: Vec<Company>, peers: usize) -> Payload {
         universes,
         sections: SECTIONS.iter().map(|(id, def)| SectionInfo { id, def: def.clone() }).collect(),
         metrics: metrics(),
-        glossary: glossary(),
         companies: cs,
         missing: BTreeMap::new(),
     }
@@ -210,7 +208,7 @@ mod tests {
         assert_eq!(p.companies.iter().map(|c| c.ticker.as_str()).collect::<Vec<_>>(), ["BIG", "MID", "SMALL"]);
         assert!(p.companies.iter().all(|c| c.categories.last().unwrap().id == "peers"));
         assert_eq!((p.universes[0].count, p.sections.len(), p.sections[6].id), (3, 7, "peers"));
-        assert!(!p.metrics.is_empty() && !p.glossary.is_empty());
+        assert!(!p.metrics.is_empty());
         let (h, rows) = p.summary();
         assert_eq!(h[0], "Universo");
         assert_eq!(rows[0][..2], ["S&P 500".to_string(), "3".to_string()]);

@@ -59,6 +59,7 @@ log_dir = "log"
 log_file = "topwx.log"
 console_log = "topwx_console.log"
 log_days = 7
+log_max_mb = 10
 report_json = "output/report.json"
 history_file = "history/history.json"
 

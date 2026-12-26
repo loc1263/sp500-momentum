@@ -39,20 +39,13 @@ impl Tcol {
 pub fn cols_json(cols: &[Tcol]) -> Value {
     Value::Array(
         cols.iter()
-            .map(|c| {
-                let (aria, arrow) = match c.initial {
-                    "asc" => ("ascending", " ▲"),
-                    "desc" => ("descending", " ▼"),
-                    _ => ("none", ""),
-                };
-                json!({"Label": c.label, "Num": c.num, "Dir": c.dir, "Initial": c.initial, "AriaSort": aria, "Views": c.views, "Help": c.help, "Arrow": arrow})
-            })
+            .map(|c| json!({"Label": c.label, "Num": c.num, "Dir": c.dir, "Initial": c.initial, "Views": c.views, "Help": c.help}))
             .collect(),
     )
 }
 
-/// Celda de tabla. `v` es el valor crudo para ordenar; `ext` marca un enlace externo; `dot` es un punto de color (nivel del evaluador),
-/// `pill_level` un distintivo y `html` contenido ya escapado.
+/// Celda de tabla. `v` es el valor crudo para ordenar; `ext` marca un enlace externo; `dot` es un punto de color (nivel del evaluador) y
+/// `pill_level` un distintivo.
 #[derive(Debug, Clone, Default)]
 pub struct Cell {
     pub class: String,
@@ -65,7 +58,6 @@ pub struct Cell {
     pub dot: String,
     pub pill_level: String,
     pub views: String,
-    pub html: String,
 }
 
 impl Cell {
@@ -79,7 +71,7 @@ impl Cell {
 
     pub fn json(&self) -> Value {
         json!({"Class": self.class, "Text": self.text, "Title": self.title, "Href": self.href, "V": self.v, "Ext": self.ext, "Strong": self.strong,
-            "Dot": self.dot, "PillLevel": self.pill_level, "Views": self.views, "HTML": self.html})
+            "Dot": self.dot, "PillLevel": self.pill_level, "Views": self.views})
     }
 
     /// Celda del JSON de filas: las claves cortas las lee table.js y las vacías se omiten.
@@ -106,7 +98,7 @@ impl Cell {
         if self.strong {
             put("s", Value::Bool(true));
         }
-        for (k, v) in [("d", &self.dot), ("p", &self.pill_level), ("w", &self.views), ("m", &self.html)] {
+        for (k, v) in [("d", &self.dot), ("p", &self.pill_level), ("w", &self.views)] {
             if !v.is_empty() {
                 put(k, Value::String(v.clone()));
             }
@@ -156,7 +148,7 @@ pub fn lazy_rows(rows: &[Row]) -> Value {
     json!({"rows": rows.iter().map(Row::lazy).collect::<Vec<_>>()})
 }
 
-/// Lista de filas o `null` si no hay ninguna (un slice nulo de Go).
+/// Lista de filas o `null` si no hay ninguna.
 pub fn rows_json(rows: &[Row]) -> Value {
     nv(rows.iter().map(Row::json).collect())
 }
@@ -201,8 +193,7 @@ mod tests {
     #[test]
     fn headers_mark_the_initial_order() {
         let cols = cols_json(&[Tcol::new("#", false, "asc").initial("asc"), Tcol::new("x", true, "desc")]);
-        assert_eq!(cols[0]["AriaSort"], "ascending");
-        assert_eq!(cols[0]["Arrow"], " ▲");
-        assert_eq!(cols[1]["AriaSort"], "none");
+        assert_eq!(cols[0]["Initial"], "asc");
+        assert_eq!(cols[1]["Initial"], "");
     }
 }

@@ -148,17 +148,16 @@ fn nav_link(label: &str, href: &str, active: bool) -> Value {
 /// Campos de la cáscara de la pestaña `current`, en el orden del JSON de cada página: el nombre de la vista (`Page`) va primero.
 pub fn shell(page: &str, current: &str, m: &Meta, generated_fallback: &str, body: Value) -> Value {
     let mut cur = &ABOUT;
-    let mut groups: Vec<(&str, bool, Vec<Value>)> = vec![];
+    let mut groups: Vec<(&str, Vec<Value>)> = vec![];
     for t in &TABS {
         if t.id == current {
             cur = t;
         }
         if groups.last().is_none_or(|g| g.0 != t.group) {
-            groups.push((t.group, false, vec![]));
+            groups.push((t.group, vec![]));
         }
         let g = groups.last_mut().expect("grupo");
-        g.2.push(nav_link(t.label, t.file, t.id == current));
-        g.1 = g.1 || t.id == current;
+        g.1.push(nav_link(t.label, t.file, t.id == current));
     }
     let mut sub = cur.sub.to_string();
     if !m.run_date.is_empty() && cur.id != ABOUT.id {
@@ -173,7 +172,7 @@ pub fn shell(page: &str, current: &str, m: &Meta, generated_fallback: &str, body
         "Title": title,
         "Sub": sub,
         "Footer": format!("Generado el {generated}. Herramienta de análisis, no una recomendación de inversión."),
-        "Groups": groups.into_iter().map(|(label, on, links)| json!({"Label": label, "On": on, "Links": links})).collect::<Vec<_>>(),
+        "Groups": groups.into_iter().map(|(label, links)| json!({"Label": label, "Links": links})).collect::<Vec<_>>(),
         "Home": nav_link("Home", TABS[0].file, current == TABS[0].id),
         "About": nav_link(ABOUT.label, ABOUT.file, current == ABOUT.id),
         "Body": body,
@@ -191,7 +190,8 @@ mod tests {
         let groups = s["Groups"].as_array().unwrap();
         assert_eq!(groups.len(), 9);
         let panel = groups.iter().find(|g| g["Label"] == "Panel SP500").unwrap();
-        assert_eq!((panel["On"].as_bool(), panel["Links"].as_array().unwrap().len()), (Some(true), 5));
+        assert_eq!(panel["Links"].as_array().unwrap().len(), 5);
+        assert!(panel["Links"].as_array().unwrap().iter().any(|l| l["Active"] == true));
         assert_eq!(s["Title"], "Riesgo y retorno");
         assert!(s["Sub"].as_str().unwrap().ends_with(" Corrida del 2026-12-01."));
         assert_eq!(s["Footer"], "Generado el 2026-12-01 10:00:00. Herramienta de análisis, no una recomendación de inversión.");

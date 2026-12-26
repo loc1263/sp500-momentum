@@ -1,7 +1,6 @@
 // Grafo de relaciones entre empresas tecnológicas: dibuja grafo/grafo.json en un canvas con tres vistas (grafo con enlaces, burbujas y
 // burbujas 3D) según los filtros por tipo, fuente, confianza y sector que le pasa la vista, y entrega el detalle con la evidencia.
 // Los colores de texto y fondo salen de las variables CSS del sitio, así que sigue el tema claro/oscuro.
-// Portado de Cadena_Suministros/grafo_tech.plantilla.html.
 //
 // Fecha: 2026-11-28
 

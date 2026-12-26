@@ -61,7 +61,6 @@ pub struct Parametros {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Universo {
     pub indice: usize,
-    pub con_precios: usize,
     pub con_senal: usize,
 }
 
@@ -90,8 +89,6 @@ pub struct Seguimiento {
     pub acciones: usize,
     pub rendimiento: f64,
     pub rendimiento_spy: f64,
-    /// Parte del peso de esa cartera que tenía precio en las dos fechas.
-    pub cobertura: f64,
 }
 
 /// Una cartera: las mejores acciones por señal con sus pesos y topes.
@@ -112,7 +109,6 @@ pub struct Cartera {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Payload {
-    pub generado: String,
     pub fecha_senal: String,
     pub fecha_operacion: String,
     pub proxima_senal: String,
@@ -280,10 +276,9 @@ pub fn calcular(c: &config::Momentum, e: &Entrada) -> Result<Payload> {
     let f: Factores = senal::factores(&fines, &proxy).ok_or_else(|| errs::MOM_SIN_FACTORES.error(format!("faltan precios de {}", senal::PROXIES.join(", "))))?;
     let fecha = fines.last().cloned().unwrap_or_default();
 
-    let (mut con_precios, mut cands) = (0usize, Vec::new());
+    let mut cands = Vec::new();
     for emp in e.empresas {
         let Some(serie) = e.series.get(&panel::simbolo_yahoo(&emp.simbolo)) else { continue };
-        con_precios += 1;
         let ret = retornos(serie, &fines);
         let (Some(s), Some(vol), Some(precio)) =
             (senal::senal(&ret, &f, v), pesos::volatilidad(&cierres_hasta(serie, &fecha, c.vol_days as usize + 1), c.vol_days as usize), precio_hasta(serie, &fecha))
@@ -306,11 +301,10 @@ pub fn calcular(c: &config::Momentum, e: &Entrada) -> Result<Payload> {
     let sin = Vec::new();
     let carteras = c.portfolios.iter().map(|p| armar(p, &cands, e.previas.get(&p.top_n).unwrap_or(&sin), &fecha, spy, e.series)).collect();
     Ok(Payload {
-        generado: chrono::Local::now().format("%Y-%m-%d %H:%M").to_string(),
         fecha_operacion: operacion(spy, &fecha),
         proxima_senal: dateutil::day(ultimo_dia_habil_del_mes(e.hoy)),
         parametros: Parametros { formacion: c.formation_months, salto: c.skip_months, regresion: c.regression_months, ajustada_por_riesgo: c.risk_adjusted, vol_dias: c.vol_days },
-        universo: Universo { indice: total, con_precios, con_senal: cands.len() },
+        universo: Universo { indice: total, con_senal: cands.len() },
         fecha_senal: fecha,
         carteras,
         diaria: None,
@@ -354,7 +348,6 @@ fn seguimiento(previas: &[&Previa], spy: &Serie, series: &BTreeMap<String, Serie
             acciones: n,
             rendimiento: r / cubierto,
             rendimiento_spy: spy_r,
-            cobertura: cubierto / total,
         });
     }
     out.reverse();

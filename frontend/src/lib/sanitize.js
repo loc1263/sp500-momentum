@@ -1,4 +1,4 @@
-// Saneado del HTML que entra por v-html (SVG de gráficos y celdas con marcado): solo etiquetas y atributos de la lista permitida.
+// Saneado del HTML que entra por v-html (SVG de gráficos): solo etiquetas y atributos de la lista permitida.
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-04
 

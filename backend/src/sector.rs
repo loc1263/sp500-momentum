@@ -44,7 +44,6 @@ const VENTANA_SEMANA: usize = 5;
 const VENTANA_MES: usize = 20;
 const VENTANA_MEDIA: usize = 50;
 const ATRAS_MES: usize = 20;
-const UMBRAL_CAMBIO: f64 = 0.002;
 
 const NOMBRES_MES: [&str; 12] = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 
@@ -55,16 +54,12 @@ pub type Serie = BTreeMap<String, f64>;
 pub struct Estado {
     pub tk: String,
     pub nombre: String,
-    pub precio: f64,
     pub ret5: f64,
     pub ret5_ant: f64,
     pub ret20: f64,
     pub ret20_ant: f64,
     pub ret5_hace20: f64,
     pub ret20_hace20: f64,
-    pub en_tendencia: bool,
-    pub en_tendencia_ant: bool,
-    pub cambio: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -79,8 +74,6 @@ pub struct Referencia {
     pub tk: String,
     pub ret5: f64,
     pub ret20: f64,
-    pub ret5_hace20: f64,
-    pub ret20_hace20: f64,
     pub px: Vec<Option<f64>>,
 }
 
@@ -118,7 +111,6 @@ pub struct Senal {
 
 #[derive(Debug, Serialize)]
 pub struct Payload {
-    pub generado: String,
     #[serde(flatten)]
     pub tendencia: Tendencia,
     pub senal: Senal,
@@ -195,7 +187,7 @@ async fn descargar(cfg: &Config, y: Client) -> Result<BTreeMap<String, Serie>> {
 pub fn calcular(c: &config::Sector, diarias: &BTreeMap<String, Serie>, ahora: DateTime<Utc>) -> Result<Payload> {
     let tendencia = calcular_tendencia(&TICKERS, BENCH, diarias)?;
     let senal = calcular_senal(&TICKERS, BENCH, diarias, c.lookback as usize, c.top as usize, ahora)?;
-    Ok(Payload { generado: ahora.format("%Y-%m-%d %H:%M").to_string(), tendencia, senal })
+    Ok(Payload { tendencia, senal })
 }
 
 /// Último precio de cada mes cerrado (`AAAA-MM`); el mes en curso está incompleto y se descarta.
@@ -271,11 +263,6 @@ struct RetornoPar {
     ret20: f64,
 }
 
-struct Medida {
-    par: RetornoPar,
-    sobre_media: bool,
-}
-
 /// Retornos de 5 y 20 días al cierre del día `i`.
 fn retornos(col: &[f64], i: usize) -> Option<RetornoPar> {
     if i < VENTANA_MES || i >= col.len() {
@@ -288,8 +275,8 @@ fn retornos(col: &[f64], i: usize) -> Option<RetornoPar> {
     Some(RetornoPar { ret5: a / b - 1.0, ret20: a / c - 1.0 })
 }
 
-/// Lo que se ve al cierre del día `i`; `None` si falta algún precio de las ventanas.
-fn medidas(col: &[f64], i: usize) -> Option<Medida> {
+/// Retornos al cierre del día `i`; `None` si falta algún precio en los 50 días previos.
+fn medidas(col: &[f64], i: usize) -> Option<RetornoPar> {
     if i + 1 < VENTANA_MEDIA {
         return None;
     }
@@ -297,33 +284,20 @@ fn medidas(col: &[f64], i: usize) -> Option<Medida> {
     if ventana.iter().any(|v| v.is_nan()) {
         return None;
     }
-    let suma: f64 = ventana.iter().sum();
-    Some(Medida { par: retornos(col, i)?, sobre_media: col[i] > suma / VENTANA_MEDIA as f64 })
+    retornos(col, i)
 }
 
 fn estado(tk: &str, col: &[f64], ult: usize, r: usize) -> Option<Estado> {
     let (hoy, antes, mes) = (medidas(col, ult)?, medidas(col, r)?, retornos(col, ult.checked_sub(ATRAS_MES)?)?);
-    let d = hoy.par.ret20 - antes.par.ret20;
-    let cambio = if d > UMBRAL_CAMBIO {
-        "sube"
-    } else if d < -UMBRAL_CAMBIO {
-        "baja"
-    } else {
-        "igual"
-    };
     Some(Estado {
         tk: tk.into(),
         nombre: nombre(tk).into(),
-        precio: col[ult],
-        ret5: hoy.par.ret5,
-        ret5_ant: antes.par.ret5,
-        ret20: hoy.par.ret20,
-        ret20_ant: antes.par.ret20,
+        ret5: hoy.ret5,
+        ret5_ant: antes.ret5,
+        ret20: hoy.ret20,
+        ret20_ant: antes.ret20,
         ret5_hace20: mes.ret5,
         ret20_hace20: mes.ret20,
-        en_tendencia: hoy.sobre_media,
-        en_tendencia_ant: antes.sobre_media,
-        cambio: cambio.into(),
     })
 }
 
@@ -349,10 +323,7 @@ fn calcular_tendencia(tickers: &[&str], bench: &str, datos: &BTreeMap<String, Se
     let (ult, r) = (n - 1, n - 1 - VENTANA_SEMANA);
     let columna = |tk: &str| -> Vec<f64> { fechas.iter().map(|d| datos.get(tk).and_then(|s| s.get(d)).copied().unwrap_or(f64::NAN)).collect() };
     let col_bench = columna(bench);
-    let bench_ref = retornos(&col_bench, ult).and_then(|h| {
-        let m = retornos(&col_bench, ult.checked_sub(ATRAS_MES)?)?;
-        Some(Referencia { tk: bench.into(), ret5: h.ret5, ret20: h.ret20, ret5_hace20: m.ret5, ret20_hace20: m.ret20, px: px_json(&col_bench) })
-    });
+    let bench_ref = retornos(&col_bench, ult).map(|h| Referencia { tk: bench.into(), ret5: h.ret5, ret20: h.ret20, px: px_json(&col_bench) });
     let (mut sectores, mut series, mut omitidos) = (Vec::new(), Vec::new(), Vec::new());
     for tk in tickers {
         let col = columna(tk);
@@ -415,7 +386,6 @@ mod tests {
         assert_eq!(t.sectores[0].tk, "XLY");
         assert!(t.sectores.windows(2).all(|w| w[0].ret20 >= w[1].ret20));
         assert!(t.omitidos.is_empty() && t.bench.is_some());
-        assert!(t.sectores.iter().all(|s| s.en_tendencia));
         assert_eq!(t.series.len(), 11);
         assert_eq!(t.series[0].px.len(), t.fechas.len());
     }
@@ -454,8 +424,7 @@ mod tests {
         let p = calcular(&conf(), &datos(400), hoy()).unwrap();
         let v: serde_json::Value = serde_json::to_value(&p).unwrap();
         assert!(v.get("omitidos").is_none());
-        assert!(v.get("ultima").is_some() && v.get("senal").is_some() && v.get("generado").is_some());
-        assert_eq!(v["generado"], "2026-12-18 12:00");
+        assert!(v.get("ultima").is_some() && v.get("senal").is_some());
     }
 
     use crate::config::Config;

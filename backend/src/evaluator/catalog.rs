@@ -1,4 +1,4 @@
-// Catálogo del evaluador: definición de secciones, métricas y glosario.
+// Catálogo del evaluador: definición de secciones y métricas.
 //
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-18
@@ -79,27 +79,9 @@ const METRICS: [(&str, &str, &str, &str); 42] = [
     ("tr_debt", "Deuda total", "money", "Deuda financiera al cierre de cada año fiscal. Según la fuente, puede incluir arrendamientos."),
 ];
 
-const GLOSSARY: [(&str, &str); 10] = [
-    ("Market cap", "Capitalización de mercado: lo que vale la empresa entera en bolsa (precio × acciones en circulación)."),
-    ("EV", "Valor empresarial: capitalización de mercado + deuda − efectivo. Es lo que costaría comprar el negocio entero."),
-    ("EBITDA", "Utilidad antes de intereses, impuestos, depreciación y amortización."),
-    ("EBIT", "Utilidad antes de intereses e impuestos; resta la depreciación y amortización."),
-    ("ROIC", "Retorno sobre el capital invertido: EBIT × (1 − tasa de impuestos) ÷ (patrimonio + deuda)."),
-    ("PEG", "P/E dividido por el crecimiento esperado de la ganancia."),
-    ("Payout", "Porcentaje de la utilidad que se reparte como dividendo."),
-    ("EPS", "Ganancia por acción: utilidad neta ÷ acciones en circulación."),
-    ("CAGR", "Crecimiento anual compuesto: la tasa por año que lleva del valor inicial al final."),
-    ("Capex", "Inversión en equipos e infraestructura. Se toma de los estados financieros de los últimos 12 meses."),
-];
-
 /// Definición de cada métrica por id (nombre, unidad y por qué importa).
 pub fn metrics() -> BTreeMap<&'static str, MetricDef> {
     METRICS.iter().map(|(id, name, unit, why)| (*id, MetricDef { name, unit, why })).collect()
-}
-
-/// Glosario de términos, por término.
-pub fn glossary() -> BTreeMap<&'static str, &'static str> {
-    GLOSSARY.iter().copied().collect()
 }
 
 #[cfg(test)]
@@ -114,6 +96,5 @@ mod tests {
         assert_eq!(SECTIONS.map(|s| s.0), ["prof", "grow", "cash", "debt", "val", "trend", "peers"]);
         assert!(SECTIONS.iter().all(|(_, s)| !s.title.is_empty() && !s.why.is_empty()));
         assert!(!SECTIONS[6].1.intro.is_empty() && SECTIONS[0].1.intro.is_empty());
-        assert_eq!(glossary().len(), 10);
     }
 }

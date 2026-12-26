@@ -133,8 +133,6 @@ pub struct Portfolio {
 pub struct Frontier {
     pub portfolios: Vec<Portfolio>,
     pub min_vol: f64,
-    pub vol_target: f64,
-    pub w_max: f64,
     pub sector_max: f64,
     pub sector_relaxed: bool,
 }
@@ -306,7 +304,7 @@ pub fn optimize_min(
     if portfolios.is_empty() {
         return Err("no se pudo armar ninguna cartera".into());
     }
-    Ok(Frontier { portfolios, min_vol, vol_target, w_max, sector_max, sector_relaxed: sector_max > requested + 1e-9 })
+    Ok(Frontier { portfolios, min_vol, sector_max, sector_relaxed: sector_max > requested + 1e-9 })
 }
 
 fn solve_set(mu: &[f64], sigma: &Mat, vol_target: f64, w_max: f64, risk_free: f64, sectors: &[String], sector_max: f64) -> Result<Solved, String> {

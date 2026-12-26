@@ -1,7 +1,6 @@
 // Páginas del Panel SP500: lee los JSON que dejó topwx panel (empresas, mercado, fichas y carteras) y arma lo que pintan las vistas de Vue:
 // el cuerpo de cada página (tablas ya recortadas, puntos de los gráficos y parámetros), la ficha de cada empresa con las medianas de su
-// sector, sus comparables y los gestores que la tienen, y la cartera de cada gestor. Todo lo que Astro calculaba al compilar el sitio
-// se calcula aquí.
+// sector, sus comparables y los gestores que la tienen, y la cartera de cada gestor.
 //
 // Los JSON se tratan como `Value`: el sitio solo recorta columnas y reordena, y así conserva tal cual lo que escribió el análisis.
 //
@@ -252,14 +251,14 @@ impl PanelData {
         json!({
             "peso_calidad": zero("peso_calidad"), "peso_valor": zero("peso_valor"), "grupos_calidad": self.param("grupos_calidad"), "grupos_valor": self.param("grupos_valor"),
             "tasa_libre_riesgo": self.param("tasa_libre_riesgo"), "dias_bolsa_anio": zero("dias_bolsa_anio"), "min_sesiones": zero("min_sesiones"),
-            "umbral_alerta_diaria": zero("umbral_alerta_diaria"), "top_general": zero("top_general"), "top_por_sector": zero("top_por_sector"),
+            "umbral_alerta_diaria": zero("umbral_alerta_diaria"), "top_general": zero("top_general"),
             "cantidad_extremos": zero("cantidad_extremos"),
         })
     }
 
     fn referencia(&self) -> Value {
         let r = self.mercado.get("referencia").and_then(Value::as_object).cloned().unwrap_or_default();
-        pick(&r, &[("nombre", "nombre"), ("tasa_libre", "tasa_libre"), ("fuente_tasa", "fuente_tasa")])
+        pick(&r, &[("nombre", "nombre"), ("fuente_tasa", "fuente_tasa")])
     }
 
     /// Empresas del análisis con puntaje, de mayor a menor.

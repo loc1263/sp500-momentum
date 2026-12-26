@@ -1,6 +1,5 @@
 // Lógica pura del canal de desviación estándar (sin Vue ni DOM): filtros y orden del ranking, recorte del canal de 5 años, columnas de la
 // tabla y el SVG de cada canal. Los colores salen de las variables CSS del sitio, así que sigue el tema claro / oscuro.
-// Portado de desviacion_standard/plantilla.html.
 //
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-01

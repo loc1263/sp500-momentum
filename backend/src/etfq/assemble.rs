@@ -39,8 +39,6 @@ pub struct Row {
     pub group_size: usize,
     #[serde(default)]
     pub momentum_rank: usize,
-    #[serde(default)]
-    pub momentum_score: f64,
     pub returns: BTreeMap<String, f64>,
     pub ter: Option<f64>,
     pub aum: Option<f64>,
@@ -90,7 +88,7 @@ pub fn assemble(funds: &[Fund], scores: &Scores, categories: &HashMap<String, St
         .iter()
         .map(|s| {
             let f = by_ticker[s.ticker.as_str()];
-            QualityInput { ticker: s.ticker.clone(), category: category_of(&s.ticker), score: s.score, ter: f.ter, aum: f.aum }
+            QualityInput { category: category_of(&s.ticker), score: s.score, ter: f.ter, aum: f.aum }
         })
         .collect();
     let scored = score_quality(&input, &QualityParams { max_ter: c.max_ter, min_aum: c.min_aum_millions * 1e6, weight: c.quality_weight, ter_weight: tw, aum_weight: aw });
@@ -117,7 +115,6 @@ pub fn assemble(funds: &[Fund], scores: &Scores, categories: &HashMap<String, St
             category: input[i].category.clone(),
             group_size: group_size.get(input[i].category.as_str()).copied().unwrap_or(0),
             momentum_rank: s.rank,
-            momentum_score: s.score,
             returns: s.returns.iter().map(|(h, v)| (h.to_string(), *v)).collect(),
             ter: f.ter,
             aum: f.aum,
@@ -161,7 +158,7 @@ mod tests {
     use crate::etf::Score;
 
     fn score(t: &str, rank: usize, s: f64) -> Score {
-        Score { ticker: t.into(), rank, score: s, returns: BTreeMap::from([(3, 0.1), (12, 0.2), (6, 0.15)]), vol: 0.2, max_dd: -0.1, sma_dist: 0.02 }
+        Score { ticker: t.into(), rank, score: s, returns: BTreeMap::from([(3, 0.1), (12, 0.2), (6, 0.15)]) }
     }
 
     fn fund(t: &str, issuer: &str, ter: f64, aum: f64) -> Fund {

@@ -1,4 +1,4 @@
-// Arranque de la app Vue: router, estilos globales y los comportamientos que no dependen de una vista (enlaces de Go, globo de ayudas, conejito).
+// Arranque de la app Vue: router, estilos globales y los comportamientos que no dependen de una vista (enlaces del backend, globo de ayudas, conejito).
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-01
 

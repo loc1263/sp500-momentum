@@ -34,7 +34,7 @@ fn about_page() -> Value {
             ("Momentum", "La idea de que las acciones que más subieron en los últimos meses tienden a seguir subiendo un tiempo. Se mide con el retorno de los meses 12 a 2 hacia atrás: el último mes se omite porque suele revertir."),
             ("Momentum residual", "Es el mismo retorno, pero de lo que el mercado, el tamaño y el valor no explican. Cada mes se regresa el retorno de cada acción contra esos factores en los últimos 36 meses y se acumulan los residuos (sin el alfa) de la ventana de formación. Una acción que solo subió porque subió el mercado no puntúa."),
             ("Factores", "Mercado = SPY menos la tasa libre de riesgo (letras a 13 semanas), tamaño = IWM menos SPY y valor = IWD menos IWF. Son aproximaciones con ETF de los factores de Fama y French, sin rezago de publicación."),
-            ("Rebalanceo", "Cada mes se recalcula la señal al cierre del último día del mes y se opera al cierre del día hábil siguiente. Cada cambio tiene un costo de comisión."),
+            ("Rebalanceo", "Cada mes se recalcula la señal al cierre del último día del mes y se opera al cierre del día hábil siguiente."),
             ("Inverso de la volatilidad", "Cada acción pesa en proporción a 1 ÷ su volatilidad de los últimos 60 días, con un tope por acción y por sector. Lo que supera un tope se reparte entre las demás; si no se puede invertir todo, el resto queda en caja."),
             ("Volatilidad", "Cuánto oscila el precio en un año (desviación estándar anual). Más alta = más riesgo, para bien y para mal."),
             ("Caída máxima", "La mayor baja desde un máximo hasta el mínimo que le siguió. Muestra lo que habría dolido en el peor momento."),

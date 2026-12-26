@@ -51,6 +51,7 @@ fn open(path: &str, restore: bool) -> Result<Config> {
         debug_file: cfg.output.log_file.clone(),
         console_file: cfg.output.console_log.clone(),
         keep_days: cfg.output.log_days,
+        max_mb: cfg.output.log_max_mb,
     });
     log::debug!("Comando: topwx {}", std::env::args().skip(1).collect::<Vec<_>>().join(" "));
     if existed {
@@ -287,7 +288,7 @@ fn run_pipeline(args: &[String]) -> Result<()> {
 }
 
 fn run_prune(args: &[String]) -> Result<()> {
-    let Some(f) = parse("prune", "Borra datos viejos de la base para no llenar el disco", &[], args)? else { return Ok(()) };
+    let Some(f) = parse("prune", "Borra datos viejos de la base y de la caché de precios para no llenar el disco", &[], args)? else { return Ok(()) };
     f.no_args()?;
     let cfg = start(&f.config())?;
     let rows = cleanup::run(&cfg)?;
@@ -299,6 +300,6 @@ fn run_prune(args: &[String]) -> Result<()> {
             vec![name, r.n.to_string()]
         })
         .collect();
-    logx::table(&["Datos".to_string(), "Filas borradas".to_string()], &table, 1);
+    logx::table(&["Datos".to_string(), "Borrados".to_string()], &table, 1);
     Ok(())
 }

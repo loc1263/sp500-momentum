@@ -1,5 +1,5 @@
 <!-- Grafo: relaciones entre empresas tecnológicas de EE. UU. (suministra, invierte, compite) dibujadas en un canvas interactivo. -->
-<!-- Los datos salen de public/grafo/grafo.json (tools/grafo/grafo_tech.py); el panel es Vue y el dibujo vive en lib/grafo.js. -->
+<!-- Los datos salen de public/grafo/grafo.json (lo genera topwx grafo); el panel es Vue y el dibujo vive en lib/grafo.js. -->
 <!-- Autor: Luis Oyanader C + Claude -->
 <!-- Fecha: 2026-12-01 -->
 <script setup>
@@ -44,7 +44,7 @@ onMounted(async () => {
   const d = await fetchJSON('grafo/grafo.json');
   if (!vivo) return;
   if (!d) {
-    estado.value = 'No se pudo cargar grafo/grafo.json. Ejecute python tools/grafo/grafo_tech.py y vuelva a armar el sitio.';
+    estado.value = 'No se pudo cargar grafo/grafo.json. Ejecute topwx grafo y vuelva a armar el sitio.';
     return;
   }
   estado.value = '';

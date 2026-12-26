@@ -1,5 +1,5 @@
 // Lógica pura del Visor (sin Vue ni DOM): búsqueda de varios tickers, filtros por columna, orden y CSV sobre el JSON de una sección
-// (visor/<sección>.json: valores crudos en rows y celdas ya formateadas por Go en cells).
+// (visor/<sección>.json: valores crudos en rows y celdas ya formateadas por el backend en cells).
 //
 // Fecha: 2026-11-19
 

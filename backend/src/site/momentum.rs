@@ -223,7 +223,6 @@ mod tests {
                 acciones: 95,
                 rendimiento: 0.03,
                 rendimiento_spy: 0.01,
-                cobertura: 0.99,
             }],
         }
     }
@@ -249,12 +248,11 @@ mod tests {
 
     fn payload(cambios: Option<Cambios>) -> Payload {
         Payload {
-            generado: "2026-12-18 10:00".into(),
             fecha_senal: "2026-11-30".into(),
             fecha_operacion: "2026-12-01".into(),
             proxima_senal: "2026-12-31".into(),
             parametros: Parametros { formacion: 12, salto: 1, regresion: 36, ajustada_por_riesgo: true, vol_dias: 60 },
-            universo: Universo { indice: 503, con_precios: 500, con_senal: 480 },
+            universo: Universo { indice: 503, con_senal: 480 },
             carteras: vec![cartera(10, None), cartera(20, cambios)],
             diaria: Some(diaria()),
         }

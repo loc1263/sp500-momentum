@@ -1,4 +1,4 @@
-<!-- Encabezado ordenable (tcol de Go): botón con la flecha del orden actual y, si hay, la ayuda. -->
+<!-- Encabezado ordenable: botón con la flecha del orden actual y, si hay, la ayuda. -->
 <!-- Autor: Luis Oyanader C + Claude -->
 <!-- Fecha: 2026-12-01 -->
 <script setup>

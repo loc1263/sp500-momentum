@@ -256,11 +256,7 @@ columnas, filas (`null` = sin dato) y cómo se formatea y se colorea cada column
   máxima ≥ −25%, distancia al máximo ≥ −10%, dividendo ≥ 2% y TER ≤ 0,20% (solo ETFs).
 - **Apalancados**: se descartan los ETFs apalancados e inversos del universo (por nombre y categoría, `visor.IsLeveraged`), salvo los de
   `[visor] tickers` o con `include_leveraged = true`. Las acciones preferentes (sin capitalización propia) quedan fuera.
-- **Caché de historial**: `[visor] history_cache` (`data/visor_history`, un `.json.gz` por instrumento con el cierre ajustado de 6 años y
-  los dividendos). Cada corrida pide a Yahoo solo desde 7 días antes de la última fecha guardada y compara esas barras repetidas con
-  las guardadas (sin la última, que puede ser de una rueda abierta; tolerancia relativa de 1e-5). Si difieren (dividendo o ajuste que
-  reescribió el pasado), si Yahoo informa un split o si no hay solape que comparar, se baja el historial completo de ese ticker. Vacío
-  desactiva la caché. Si se borra la carpeta, la corrida siguiente baja todo como antes.
+- **Caché de historial**: usa la caché de precios compartida de `[price_cache]`, que pide a Yahoo solo los días nuevos.
 - **Cobertura mínima**: si menos de `[visor] min_coverage` (50%) de los instrumentos de un tipo tienen datos, no se guarda nada y se
   conserva el JSON anterior (`TOP-VIS-004`). Los que no tienen historial se avisan con `TOP-VIS-003`.
 
@@ -502,7 +498,7 @@ Un `backend/config.local.toml` (ignorado por git) se superpone a `config.toml` c
 | `[output]` | `report_json` | `"output/report.json"` | JSON de datos (ETFs y modelo por score) que lee `topwx site` |
 | | `history_file` | `"history/history.json"` | Historial de las carteras de momentum y de los ETFs, versionado en git (ver [Historial en JSON](#historial-en-json)); `""` = desactivado |
 | | `log_dir` | `"log"` | Carpeta de los logs |
-| | `log_file`, `console_log`, `log_days` | `topwx.log`, `topwx_console.log`, `7` | Log de depuración, copia de la consola y días que se conservan de cada uno |
+| | `log_file`, `console_log`, `log_days`, `log_max_mb` | `topwx.log`, `topwx_console.log`, `7`, `10` | Log de depuración, copia de la consola, y días y MB que se conservan de cada uno |
 | `[etfq]` | `trading_days_per_month` | `21` | Ruedas por mes para convertir meses en ventana de ranking |
 | | `horizons_months` | `[3, 6, 12]` | Plazos del retorno ajustado por riesgo; el score es el promedio de sus cocientes |
 | | `min_vol` | `0.01` | Volatilidad anual mínima para entrar al ranking (1%): los ETFs por debajo son de tipo efectivo (letras del Tesoro, bonos ultracortos) y quedan fuera; `0` = rankear todos |
@@ -586,20 +582,19 @@ historial en otro entorno basta con clonar el repositorio.
 
 - los precios anteriores a la ventana de `[data] history_years`;
 - los datos de caché ya vencidos (datos financieros y tickers sin datos), y luego compacta
-  la base.
+  la base;
+- los archivos de `[price_cache] dir` sin cambios en 90 días (instrumentos que ya no están en ninguna lista) y los temporales viejos.
 
 No se toca `momentum_picks` ni `etf_scores` (historial del momentum y de los ETFs: de ahí salen la comparación con la
 cartera anterior y el seguimiento; pesan muy poco) ni los precios dentro de la
-ventana. Los logs de `log/` se sobrescriben en cada corrida, no se acumulan. Las tablas `runs`, `selections` y `equity`
-del antiguo backtest se eliminan al abrir la base (migración v6), y `actual_picks` y `actual_alternates` del antiguo Top actual,
-en la migración v7 (la tabla `shares` queda sin uso).
+ventana. Los logs de `log/` se recortan solos (ver Depuración).
 
 ### Depuración
 
 Cada ejecución agrega sus líneas a `log/topwx.log` (un solo archivo) con nivel DEBUG: respuestas HTTP, forma de las
-tablas, tickers sin datos, filtros de capitalización y retornos por período. Al abrirlo se borran las entradas con más de
+tablas, tickers sin datos, filtros de capitalización y retornos por período. Al abrirlo se borra lo que pase de `log_max_mb` MB (10 por defecto) y las entradas con más de
 `log_days` días (7 por defecto); la consola muestra solo el nivel INFO. `log/topwx_console.log` guarda lo mismo que sale por consola (INFO, tablas y resúmenes, sin colores),
-con una línea de fecha al inicio de cada corrida, y se limpia igual. Los avisos y errores llevan un ID estable (`TOP-BKT-003: ...`).
+con una línea de fecha al inicio de cada corrida, y se limpia igual. Los avisos y errores llevan un ID estable (`TOP-NET-007: ...`).
 
 ## Códigos de error y aviso
 
@@ -607,17 +602,16 @@ Cada aviso, error y excepción del proyecto lleva un ID estable al principio del
 (`ORA-00942`):
 
 ```
-2026-10-20 15:31:22,327 [WARN] TOP-BKT-003: Pocos tickers disponibles en 2016-11-01
+2026-10-20 15:31:22,327 [WARN] TOP-NET-007: 3 tickers con error de Yahoo
 ```
 
 Formato: `TOP-<ÁREA>-<NNN>`.
 
 | Área | Qué cubre |
 |---|---|
-| `CFG` | Configuración y fechas |
+| `CFG` | Configuración |
 | `NET` | Descargas (Yahoo, GitHub, Wikipedia) |
 | `DAT` | Calidad y faltantes de datos |
-| `BKT` | Ranking de precios |
 | `MOM` | Momentum residual |
 | `ETF` | Referencia libre de riesgo de los ETFs |
 | `GES` | ETFs por gestora |
@@ -626,7 +620,7 @@ Formato: `TOP-<ÁREA>-<NNN>`.
 
 **Aviso** = se continúa con lo que haya. **Error** = la operación se corta o falla.
 
-Para buscar en el log: `grep TOP-BKT backend/log/topwx.log`.
+Para buscar en el log: `grep TOP-NET backend/log/topwx.log`.
 
 | ID | Nivel | Qué significa | Qué hacer |
 |---|---|---|---|
@@ -640,15 +634,9 @@ Para buscar en el log: `grep TOP-BKT backend/log/topwx.log`.
 | `TOP-NET-006` | Aviso | Yahoo limitó las solicitudes; se reintenta tras una espera | No requiere acción: si el reintento funciona no se pierde nada. |
 | `TOP-NET-007` | Aviso | Yahoo informó un error al descargar | Revisa el mensaje original; los tickers afectados pueden quedar sin datos. |
 | `TOP-DAT-001` | Aviso | Filas con fecha no interpretable en la tabla de cambios | Se ignoran. Si son muchas, el formato de la fuente cambió. |
-| `TOP-DAT-002` | Aviso | Sin composición histórica para esa fecha | Esa fecha queda sin constituyentes; revisa history_years y el CSV histórico. |
 | `TOP-DAT-005` | Aviso | Sin datos financieros para algunos tickers | Quedan fuera del score de salud y del ranking final; suele ser un límite de Yahoo o un ticker nuevo. Vuelve a correr más tarde. |
 | `TOP-DAT-006` | Aviso | Sin precios de apertura, máximo, mínimo o volumen para algunos tickers | Quedan fuera del score técnico y del ranking final; suele ser un límite de Yahoo o un ticker nuevo. Vuelve a correr más tarde. |
 | `TOP-DAT-007` | Error | La base SQLite es de una versión más nueva del programa | Actualiza el código (git pull) o usa otra base en [data] db_path; no se modifica la base. |
-| `TOP-BKT-001` | Error | El backtest no generó ningún rebalanceo | Revisa las fechas, el histórico descargado y que el universo no sea demasiado chico. |
-| `TOP-BKT-002` | Aviso | Sin constituyentes en la fecha de rebalanceo | Se omite ese rebalanceo. |
-| `TOP-BKT-003` | Aviso | Pocos tickers disponibles en la fecha de rebalanceo | Se omiten esos rebalanceos (menos de 10 candidatos); se avisa una vez por universo y período con el rango de fechas. Frecuente en mega-cap con períodos largos. |
-| `TOP-BKT-005` | Aviso | Sin precios para mantener la selección durante el período | El retorno de ese período no se computa. |
-| `TOP-BKT-006` | Aviso | Un plazo/calendario de arranque no produjo resultado | Se omite ese calendario; el resto continúa. |
 | `TOP-ETF-005` | Aviso | La referencia libre de riesgo no está disponible | El score se calcula sin restarla (los ETFs casi sin riesgo quedan arriba). Revisa [etfq] risk_free_ticker: debe ser un ETF de las gestoras y tener historia completa. |
 | `TOP-GES-001` | Aviso | Una gestora no devolvió ETFs | Yahoo falló o no conoce ese nombre. Revisa `[etfq] families`: `name` debe ser el `fundFamily` de Yahoo (p. ej. 'iShares'). Las demás gestoras siguen. |
 | `TOP-GES-002` | Aviso | ETFs sin categoría | Yahoo no informó la categoría: esos ETFs se comparan entre sí como 'Sin categoría'. Se reintenta en la próxima corrida. |
@@ -702,7 +690,7 @@ frontend/             # app Vue (Vite) del sitio; public/data y el resto de publ
 | `topwx panel` | Panel SP500: precios, fundamentales de la SEC, indicadores, carteras 13F y análisis; escribe `output/panel/` |
 | `topwx sector` | Sectores: señal de rotación mensual y tendencia de los 11 ETF sectoriales SPDR; escribe `output/sector.json` |
 | `topwx pipeline` | Pipeline completo: momentum residual + ETFs + modelo por score + evaluador + visor + desviación estándar + sectores + panel SP500 + JSON + datos del sitio + limpieza |
-| `topwx prune` | Limpieza de lo viejo: caché vencida y precios fuera de la ventana (el pipeline la corre al final) |
+| `topwx prune` | Limpieza de lo viejo: caché vencida, precios fuera de la ventana y archivos de precios en desuso (el pipeline la corre al final) |
 | `topwx site` | Genera los datos del sitio en `frontend/` (app Vue; `npm run build` arma la SPA) |
 | `topwx grafo` | Grafo de empresas tecnológicas: descarga de la SEC (10-K, 13F y 8-K), validación de calidad por fuente y `frontend/public/grafo/grafo.json` (no forma parte del pipeline) |
 | `topwx export` | Escribe el JSON en `output/report.json` (lo hacen solos los comandos al terminar) |
@@ -715,7 +703,7 @@ report, cleanup, pipeline...) está en [`backend/README.md`](backend/README.md).
 
 | Archivo | Responsabilidad |
 |---|---|
-| `mod.rs` | Lee los JSON (`load_inputs`), arma los datos de cada página y los escribe en `frontend/` (`build`); si falta un JSON, la página lo avisa. Escribe los JSON como Go: números `1` y no `1.0` |
+| `mod.rs` | Lee los JSON (`load_inputs`), arma los datos de cada página y los escribe en `frontend/` (`build`); si falta un JSON, la página lo avisa. Escribe los JSON con números `1` y no `1.0` |
 | `shell.rs` | Cáscara común: encabezado, pestañas en nueve grupos (Momentum, ETFs, Acciones por score, Análisis fundamental, Visor, Sectores, Panel SP500, Desviación estándar y Grafo), Home / About / tema, subtítulo y pie (fecha de generación y aviso de que no es una recomendación de inversión) |
 | `momentum.rs` | Momentum residual (Home): una tabla por cartera (10 y 20 acciones, una debajo de la otra) con cambios, peso por sector y seguimiento; las celdas numéricas llevan su valor crudo para el CSV |
 | `etfq.rs`, `quant.rs` | ETFs por gestora y modelo por score (cómo se calcula, Markowitz y ranking) |

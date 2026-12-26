@@ -28,7 +28,7 @@ pub const TYPES: &[&str] = &[
     "trailingOperatingCashFlow", "trailingFreeCashFlow", "trailingCapitalExpenditure", "trailingEBITDA", "trailingEBIT",
     "quarterlyInvestedCapital", "quarterlyTaxRateForCalcs", "annualDilutedEPS", "annualGrossProfit",
     // Estado de resultados y flujo de caja anuales (gráficos de flujos de la ficha de empresa)
-    "annualCostOfRevenue", "annualResearchAndDevelopment", "annualSellingGeneralAndAdministration", "annualPretaxIncome",
+    "annualResearchAndDevelopment", "annualSellingGeneralAndAdministration", "annualPretaxIncome",
     "annualTaxProvision", "annualTotalOperatingIncomeAsReported", "annualStockBasedCompensation", "annualDepreciationAndAmortization",
     "annualOperatingCashFlow", "annualCapitalExpenditure", "annualRepurchaseOfCapitalStock", "annualCashDividendsPaid",
     "annualNetIssuancePaymentsOfDebt",

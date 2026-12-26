@@ -618,8 +618,6 @@ pub struct GestorResumenJson {
     pub concentracion_top10: Option<f64>,
     pub pct_sp500: Option<f64>,
     pub top: Vec<TopJson>,
-    pub n_nuevas: usize,
-    pub n_vendidas: usize,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -791,7 +789,6 @@ pub fn construir_carteras(filas_csv: &[csv::StringRecord], empresas: &[Empresa],
         let cik_n: i64 = cik.parse().unwrap_or(0);
         let conc: f64 = ultima_pos.iter().take(10).filter_map(|p| p.peso).sum();
         let pct = ultimo.valor_total.filter(|t| *t != 0.0).and_then(|t| fp(ultimo.valor_sp500.unwrap_or(0.0) / t, 4));
-        let n_nuevas = ultima_pos.iter().filter(|p| p.estado.as_deref() == Some(ESTADO_NUEVA)).count();
         let top: Vec<TopJson> = ultima_pos.iter().take(5).map(|p| TopJson { ticker: p.ticker.clone(), emisor: p.emisor.clone(), peso: p.peso }).collect();
         res.resumen.gestores.push(GestorResumenJson {
             id: cik.clone(),
@@ -807,8 +804,6 @@ pub fn construir_carteras(filas_csv: &[csv::StringRecord], empresas: &[Empresa],
             concentracion_top10: fp(conc, 4),
             pct_sp500: pct,
             top,
-            n_nuevas,
-            n_vendidas: ultimo.vendidas.len(),
         });
         res.gestor.insert(cik.clone(), GestorArchivoJson { id: cik.clone(), slug: slug.clone(), nombre: nombre.clone(), persona: persona.clone(), vigente, periodos: historial });
 
@@ -1014,7 +1009,6 @@ mod tests {
         assert_eq!(ultimo.vendidas.len(), 1);
         assert_eq!(ultimo.vendidas[0].ticker.as_deref(), Some("T"));
         assert_eq!(ultimo.valor_sp500, Some(1600.0));
-        assert_eq!(r.resumen.gestores[0].n_nuevas, 1);
         assert_eq!(r.resumen.gestores[0].pct_sp500, Some(0.8));
         // Consenso: Apple la tienen los dos gestores.
         assert_eq!(r.resumen.repetidas.len(), 1);

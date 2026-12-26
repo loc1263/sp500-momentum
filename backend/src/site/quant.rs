@@ -15,7 +15,7 @@ use super::fmt::{collate_es, dec, deref_or, es_num, fnum, pct_frac, share, sign_
 use super::table::{cols_json, nv, option, strings, Cell, Row, Tcol};
 use super::Builder;
 
-/// Un `null` de Go (slice o mapa nulo) es un valor vacío.
+/// Un `null` es un valor vacío.
 fn null_default<'de, D, T>(d: D) -> std::result::Result<T, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -511,7 +511,7 @@ fn page(q: &QuantData) -> (Value, Vec<Row>) {
         })
         .collect();
     let body = json!({
-        "AsOf": q.as_of, "Ranked": cov.ranked.to_string(), "Universe": cov.universe.to_string(), "Steps": "", "TopN": s.top_n,
+        "AsOf": q.as_of, "Ranked": cov.ranked.to_string(), "Universe": cov.universe.to_string(), "TopN": s.top_n,
         "WeightsNote": weights_note, "Constraints": constraints, "Estimation": estimation, "RelaxedNote": relaxed, "NoMaxReturnNote": no_max,
         "MkHead": mk_head.clone(), "MkRows": mk_rows, "MkFoot": mk_foot, "SectorHead": mk_head, "SectorRows": sector_rows, "SectorCap": sector_cap,
         "RankingNote": note, "Sectors": strings(&sector_list), "Views": views, "Cols": cols_json(&cols), "Total": q.ranking.len(), "ColSpan": cols.len(),
@@ -519,14 +519,17 @@ fn page(q: &QuantData) -> (Value, Vec<Row>) {
     (body, rows)
 }
 
+/// Los datos de quant.html no se llaman quant.json: los bloqueadores de anuncios (uBO Lite) confunden ese nombre con un rastreador.
+const DATOS: &str = "modelo.html";
+
 impl Builder {
     pub(crate) fn quant(&self, q: Option<&QuantData>) -> Result<()> {
         let Some(q) = q else {
-            return self.missing("quant.html", "quant", "Sin modelo por score. Ejecute topwx quant y topwx export (en backend/) y vuelva a generar el sitio.");
+            return self.missing(DATOS, "quant", "Sin modelo por score. Ejecute topwx quant y topwx export (en backend/) y vuelva a generar el sitio.");
         };
         let (body, rows) = page(q);
-        self.table_rows("quant", &rows)?;
-        self.write("quant.html", "quant", "quant", body)
+        self.table_rows("modelo", &rows)?;
+        self.write(DATOS, "quant", "quant", body)
     }
 }
 
@@ -595,7 +598,7 @@ mod tests {
         assert_eq!((r.cells[19].text.as_str(), r.cells[20].class.as_str(), r.cells[21].text.as_str()), ("+5%", "r neg", "+1,2%"));
         assert_eq!((r.cells[22].text.as_str(), r.cells[22].v.as_str(), r.cells[26].text.as_str()), ("4/4", "4", "70,5"));
         assert_eq!(rows[1].cells[3].title, "Real Estate");
-        assert_eq!(body["Cols"][0]["AriaSort"], "ascending");
+        assert_eq!(body["Cols"][0]["Initial"], "asc");
         assert_eq!(body["Cols"][4]["Dir"], "desc");
         assert_eq!(body["Cols"][8]["Views"], "ind");
         assert_eq!(body["Sectors"], json!(["Energy", "Real Estate", "Technology"]));

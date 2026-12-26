@@ -1,4 +1,4 @@
-// Navegación SPA con los enlaces que arma Go: un solo listener de clic convierte los <a> relativos a páginas del sitio (también los que
+// Navegación SPA con los enlaces que arma el backend: un solo listener de clic convierte los <a> relativos a páginas del sitio (también los que
 // llegan en v-html y en celdas de tablas) en router.push, sin recargar. El resto (externos, descargas, nueva pestaña) sigue igual.
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-01

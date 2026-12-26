@@ -60,7 +60,6 @@ pub struct Fila {
     pub bajista: bool,
     pub sesiones: usize,
     pub historia_corta: bool,
-    pub last_date: String,
 }
 
 /// Datos del gráfico de un instrumento: precios semanales y los coeficientes de cada regresión (x = índice de sesión).
@@ -199,7 +198,6 @@ pub fn calcular(e: &Empresa, fechas: &[String], px: &[f64], n: usize) -> (Fila, 
         bajista: b < 0.0,
         sesiones: n,
         historia_corta: n < SESIONES_LARGO,
-        last_date: fechas[n - 1].clone(),
     };
 
     let mut k: Vec<usize> = (0..n).step_by(PASO).collect();
@@ -264,7 +262,7 @@ mod tests {
         let px: Vec<f64> = (0..n).map(|i| 100.0 * 1.0004f64.powi(i as i32) * (1.0 + 0.01 * ((i as f64) * 0.9).sin())).collect();
         let (f, s) = calcular(&emp(5e11), &fechas(n), &px, n);
         assert!(f.valida() && !f.bajista && f.historia_corta);
-        assert_eq!((f.sesiones, f.mcap_bn, f.last_date.as_str()), (n, Some(500.0), "d00799"));
+        assert_eq!((f.sesiones, f.mcap_bn), (n, Some(500.0)));
         assert_eq!(s.x.first(), Some(&0));
         assert_eq!(s.x.last(), Some(&(n - 1)));
         assert_eq!((s.d.len(), s.c.len(), s.s5, s.s3, s.s1), (s.x.len(), s.x.len(), 0, 50, 550));

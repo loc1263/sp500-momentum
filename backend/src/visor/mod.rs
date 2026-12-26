@@ -38,9 +38,6 @@ pub const NO_CATEGORY: &str = "Sin categoría";
 pub struct Payload {
     pub generated_at: String,
     pub date: String,
-    #[serde(rename = "ref")]
-    pub reference: String,
-    pub ref_ytd: f64,
     pub rf: f64,
     pub sections: Vec<Section>,
 }
@@ -276,8 +273,6 @@ pub async fn run(cfg: &Config, y: Client) -> Result<Payload> {
     let mut p = Payload {
         generated_at: now.format("%Y-%m-%dT%H:%M:%S").to_string(),
         date: now.format("%Y-%m-%d").to_string(),
-        reference: REF_TICKER.into(),
-        ref_ytd: reference.ytd,
         rf: cfg.visor.rf,
         sections: vec![],
     };
@@ -305,11 +300,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn payload_json_names_the_reference_ticker_as_ref() {
-        let p = Payload { generated_at: "t".into(), date: "d".into(), reference: "SPY".into(), ref_ytd: 5.0, rf: 3.0, sections: vec![] };
-        let v: Value = serde_json::to_value(&p).unwrap();
-        assert_eq!(v["ref"], "SPY");
-        assert!(v.get("reference").is_none());
+    fn empty_payload_has_an_empty_summary() {
+        let p = Payload { generated_at: "t".into(), date: "d".into(), rf: 3.0, sections: vec![] };
         assert_eq!(p.summary(), "");
         assert_eq!(p.table().0, ["Sección", "Filas"]);
     }

@@ -1,4 +1,4 @@
-<!-- Detalle de una empresa del evaluador: una sola vista para todas. El ticker sale del hash (empresa.html#AAPL) y la ficha, ya formateada por Go, de empresas/<TICKER>.json. -->
+<!-- Detalle de una empresa del evaluador: una sola vista para todas. El ticker sale del hash (empresa.html#AAPL) y la ficha, ya formateada por el backend, de empresas/<TICKER>.json. -->
 <!-- Autor: Luis Oyanader C + Claude -->
 <!-- Fecha: 2026-12-01 -->
 <script setup>

@@ -80,11 +80,12 @@ PSKY = "SKYD"
 SATS = "ECHO"
 
 [output]
-# Log único (nivel DEBUG): cada corrida se agrega al final y se borra lo de más de log_days días
+# Log único (nivel DEBUG): cada corrida se agrega al final y se borra lo de más de log_days días o lo que pase de log_max_mb MB
 log_dir = "log"
 log_file = "topwx.log"
 console_log = "topwx_console.log"
 log_days = 7
+log_max_mb = 10
 # JSON con los resultados del día (ETFs y modelo por score); lo lee topwx site
 report_json = "output/report.json"
 # Historial de las carteras de momentum y de ETFs (se versiona en git). La base SQLite es solo caché: si no tiene historial, se restaura de aquí
@@ -204,7 +205,7 @@ max_failed = 5
 # La SEC exige identificarse con nombre y correo: define la variable de entorno SEC_USER_AGENT («Nombre Apellido correo@dominio.com»;
 # en GitHub, el secreto del mismo nombre) o [panel.sec] user_agent en backend/config.local.toml, que no se versiona.
 # No lo escribas aquí: este archivo es público.
-# Mínimo entre solicitudes de todas las goroutines; la SEC permite 10 por segundo.
+# Mínimo entre solicitudes de todos los hilos; la SEC permite 10 por segundo.
 interval_ms = 125
 
 [price_cache]

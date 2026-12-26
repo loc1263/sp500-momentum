@@ -38,7 +38,6 @@ pub struct RankRow {
     pub ticker: String,
     pub name: String,
     pub sector: String,
-    pub market_cap: f64,
     pub score: f64,
     pub momentum: f64,
     pub health: f64,
@@ -57,15 +56,12 @@ pub struct RankRow {
     pub roe: f64,
     pub operating_margin: f64,
     pub debt_to_equity: f64,
-    pub net_debt_ebitda: f64,
     pub current_ratio: f64,
     pub fcf_margin: f64,
     pub fcf_yield: f64,
     pub cash_conversion: f64,
-    pub ocf_to_debt: f64,
     #[serde(rename = "fcf_positive_years")]
     pub fcf_positive: f64,
-    pub weight: f64,
 }
 
 #[derive(Debug, Serialize)]
@@ -80,7 +76,6 @@ pub struct Settings {
     pub risk_free: f64,
     pub prior: f64,
     pub weights: Vec<f64>,
-    pub health_weights: BTreeMap<String, f64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -96,9 +91,6 @@ pub struct Excluded {
 #[derive(Debug, Serialize)]
 pub struct Coverage {
     pub universe: usize,
-    pub momentum: usize,
-    pub health: usize,
-    pub technical: usize,
     pub ranked: usize,
     pub excluded: Excluded,
 }
@@ -207,7 +199,6 @@ pub fn compute(input: ComputeInput, cfg: &Config) -> Result<Payload> {
     let prior = q.risk_free + q.equity_premium;
     let (mu, sigma) = inputs(&prices.select(&top), q.mu_shrink, prior);
     let frontier = optimize_min(&top, &mu, &sigma, q.vol_target, q.w_max, q.risk_free, Some(&sectors), q.sector_max, q.w_min, q.w_step).map_err(anyhow::Error::msg)?;
-    let weight: HashMap<&str, f64> = frontier.portfolios[0].weights.iter().map(|w| (w.ticker.as_str(), w.weight)).collect();
     let main = frontier.portfolios[0].key.clone();
 
     let coverage = coverage(tickers, &momentum, &health, &with_data, &techs, ranked.len());
@@ -219,7 +210,6 @@ pub fn compute(input: ComputeInput, cfg: &Config) -> Result<Payload> {
             ticker: s.ticker.clone(),
             name: s.row.name.clone(),
             sector: s.row.sector.clone(),
-            market_cap: s.row.market_cap,
             score: s.score,
             momentum: s.momentum,
             health: s.health.health,
@@ -236,14 +226,11 @@ pub fn compute(input: ComputeInput, cfg: &Config) -> Result<Payload> {
             roe: v("roe"),
             operating_margin: v("operating_margin"),
             debt_to_equity: v("debt_to_equity"),
-            net_debt_ebitda: v("net_debt_ebitda"),
             current_ratio: v("current_ratio"),
             fcf_margin: v("fcf_margin"),
             fcf_yield: v("fcf_yield"),
             cash_conversion: v("cash_conversion"),
-            ocf_to_debt: v("ocf_to_debt"),
             fcf_positive: v("fcf_positive_years"),
-            weight: if rank < top_n { weight.get(s.ticker.as_str()).copied().unwrap_or(0.0) } else { 0.0 },
         });
     }
     let mk_tickers = top.iter().enumerate().map(|(i, t)| MarkowitzTicker { ticker: t.clone(), exp_return: mu[i], vol: sigma[i][i].sqrt() }).collect();
@@ -261,7 +248,6 @@ pub fn compute(input: ComputeInput, cfg: &Config) -> Result<Payload> {
             risk_free: q.risk_free,
             prior,
             weights: weights.clone(),
-            health_weights: hw,
         },
         coverage,
         ranking,
@@ -273,25 +259,18 @@ fn coverage(tickers: &[String], momentum: &[f64], health: &[Health], with_data: 
     let has_health: std::collections::HashSet<&str> = health.iter().zip(with_data).filter(|(h, _)| !h.health.is_nan()).map(|(_, t)| t.as_str()).collect();
     let mut c = Coverage {
         universe: tickers.len(),
-        momentum: 0,
-        health: has_health.len(),
-        technical: 0,
         ranked,
         excluded: Excluded { no_momentum: vec![], no_fundamentals: vec![], no_technical: vec![] },
     };
     for (i, t) in tickers.iter().enumerate() {
         if momentum[i].is_nan() {
             c.excluded.no_momentum.push(t.clone());
-        } else {
-            c.momentum += 1;
         }
         if !has_health.contains(t.as_str()) {
             c.excluded.no_fundamentals.push(t.clone());
         }
         if techs[i].technical.is_nan() {
             c.excluded.no_technical.push(t.clone());
-        } else {
-            c.technical += 1;
         }
     }
     for l in [&mut c.excluded.no_momentum, &mut c.excluded.no_fundamentals, &mut c.excluded.no_technical] {

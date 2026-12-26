@@ -78,10 +78,6 @@ impl Flags {
         self.values.get("config").cloned().unwrap_or_else(|| "config.toml".into())
     }
 
-    pub fn passed(&self, name: &str) -> bool {
-        self.values.contains_key(name)
-    }
-
     pub fn flag(&self, name: &str) -> bool {
         self.values.get(name).is_some_and(|v| v == "true")
     }
@@ -125,7 +121,6 @@ mod tests {
         assert!(f.flag("no-cache"));
         assert_eq!(f.get::<i64>("months").unwrap(), Some(6));
         assert_eq!(f.get::<f64>("min-cap-billions").unwrap(), Some(200.0));
-        assert!(f.passed("months") && !f.passed("config"));
         assert_eq!(f.config(), "config.toml");
         assert_eq!(f.args, ["extra"]);
         assert!(f.no_args().is_err());

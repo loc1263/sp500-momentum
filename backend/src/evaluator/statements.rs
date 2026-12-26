@@ -23,8 +23,6 @@ pub struct Statement {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revenue: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cost_of_revenue: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gross_profit: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rnd: Option<f64>,
@@ -64,7 +62,6 @@ pub fn build_statements(ts: &Value) -> Vec<Statement> {
                 date: b.date.clone(),
                 label: fiscal_year(&b.date),
                 revenue: ptr(b.value),
-                cost_of_revenue: ptr(abs(at("annualCostOfRevenue"))),
                 gross_profit: ptr(at("annualGrossProfit")),
                 rnd: ptr(abs(at("annualResearchAndDevelopment"))),
                 sga: ptr(abs(at("annualSellingGeneralAndAdministration"))),
@@ -124,7 +121,7 @@ mod tests {
     fn statements_normalize_signs_and_skip_missing_items() {
         let data = ts(&[
             ("annualTotalRevenue", &[("2025-06-30", 100.0), ("2024-06-30", 90.0)]),
-            ("annualCostOfRevenue", &[("2025-06-30", -40.0)]),
+            ("annualCapitalExpenditure", &[("2025-06-30", -40.0)]),
             ("annualRepurchaseOfCapitalStock", &[("2025-06-30", -12.0)]),
             ("annualCashDividendsPaid", &[("2025-06-30", 5.0)]),
             ("annualOperatingIncome", &[("2025-06-30", 30.0)]),
@@ -132,9 +129,9 @@ mod tests {
         ]);
         let s = build_statements(&data);
         assert_eq!(s.len(), 2);
-        assert_eq!((s[0].label.as_str(), s[0].revenue, s[0].cost_of_revenue), ("FY2025", Some(100.0), Some(40.0)));
+        assert_eq!((s[0].label.as_str(), s[0].revenue, s[0].capex), ("FY2025", Some(100.0), Some(40.0)));
         assert_eq!((s[0].buybacks, s[0].dividends, s[0].operating_income), (Some(12.0), Some(0.0), Some(28.0)));
-        assert!(s[1].cost_of_revenue.is_none() && s[1].operating_income.is_none());
+        assert!(s[1].capex.is_none() && s[1].operating_income.is_none());
         let v = serde_json::to_value(&s[1]).unwrap();
         assert_eq!(v.as_object().unwrap().len(), 3);
     }

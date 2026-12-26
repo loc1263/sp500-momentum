@@ -1,4 +1,4 @@
-// Pruebas de las vistas de datos de Go (Acerca de, Top actual, ETFs, Evaluador, Modelo por score) y de «no encontrada»: cada una pinta lo que
+// Pruebas de las vistas de datos del backend (Acerca de, Momentum, ETFs, Evaluador, Modelo por score) y de «no encontrada»: cada una pinta lo que
 // trae su JSON, aplica los filtros iniciales de su tabla y muestra los estados de error y «missing».
 //
 // Autor: Luis Oyanader C + Claude
@@ -257,7 +257,7 @@ describe('QuantView', () => {
   const filas = [par('AAA', { sector: 'Tech' }), par('BBB', { sector: 'Salud' })];
 
   it('pinta el modelo, las carteras de Markowitz y los pesos por sector', async () => {
-    const w = await montar(QuantView, 'quant', body, { tabla: { src: 'tablas/quant.json', rows: filas } });
+    const w = await montar(QuantView, 'modelo', body, { tabla: { src: 'tablas/modelo.json', rows: filas } });
     expect(w.find('.overview').text()).toContain('480 de 503');
     expect(w.text()).toContain('Las 10 mejores');
     expect(w.findAll('.best').map((p) => p.text())).toEqual(['Se relajaron los topes', 'Sin retorno máximo']);
@@ -269,7 +269,7 @@ describe('QuantView', () => {
   });
 
   it('la tabla del ranking parte de la vista marcada y filtra por sector', async () => {
-    const w = await montar(QuantView, 'quant', body, { tabla: { src: 'tablas/quant.json', rows: filas } });
+    const w = await montar(QuantView, 'modelo', body, { tabla: { src: 'tablas/modelo.json', rows: filas } });
     expect(w.find('[data-view]').element.value).toBe('v2');
     expect(w.find('[data-count]').text()).toBe('2 de 2');
     await w.find('[data-filter=sector]').setValue('Salud');
@@ -277,7 +277,7 @@ describe('QuantView', () => {
   });
 
   it('sin avisos opcionales no pinta esos párrafos', async () => {
-    const w = await montar(QuantView, 'quant', { ...body, RelaxedNote: '', NoMaxReturnNote: '', Views: [] }, { tabla: { src: 'tablas/quant.json', rows: filas } });
+    const w = await montar(QuantView, 'modelo', { ...body, RelaxedNote: '', NoMaxReturnNote: '', Views: [] }, { tabla: { src: 'tablas/modelo.json', rows: filas } });
     expect(w.find('.best').exists()).toBe(false);
   });
 });

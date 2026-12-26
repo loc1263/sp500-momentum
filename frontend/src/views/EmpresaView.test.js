@@ -26,7 +26,7 @@ async function montar(hash, datos) {
 }
 
 describe('claveEmpresa', () => {
-  it('pone en mayúsculas y reemplaza lo raro por «_», igual que Go', () => {
+  it('pone en mayúsculas y reemplaza lo raro por «_», igual que el backend', () => {
     expect(claveEmpresa('#okta')).toBe('OKTA');
     expect(claveEmpresa('#brk/b')).toBe('BRK_B');
     expect(claveEmpresa('#brk-b')).toBe('BRK-B');

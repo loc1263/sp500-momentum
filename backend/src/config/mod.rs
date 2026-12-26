@@ -99,6 +99,7 @@ pub struct Output {
     pub log_file: String,
     pub console_log: String,
     pub log_days: i64,
+    pub log_max_mb: i64,
     pub report_json: String,
     pub history_file: String,
 }
@@ -379,7 +380,7 @@ mod tests {
     }
 
     #[test]
-    fn history_start_matches_go_rounding() {
+    fn history_start_rounding() {
         let c = Config::default();
         let today = NaiveDate::from_ymd_opt(2026, 12, 18).unwrap();
         assert_eq!(c.data.history_start(today), "2014-12-18");

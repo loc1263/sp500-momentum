@@ -1,4 +1,4 @@
-<!-- Cáscara común de todas las páginas: encabezado, botones Home / About / Tema, pestañas agrupadas y pie. Lee la cáscara que arma Go. -->
+<!-- Cáscara común de todas las páginas: encabezado, botones Home / About / Tema, pestañas agrupadas y pie. Lee la cáscara que arma el backend. -->
 <!-- Autor: Luis Oyanader C + Claude -->
 <!-- Fecha: 2026-12-01 -->
 <script setup>
@@ -13,7 +13,7 @@ const { etiqueta, alternar } = useTheme();
 
 const aRuta = (href) => destino(href) ?? { path: '/', hash: '' };
 
-// El pie viene como un solo texto de Go: la fecha de generación y el aviso van en párrafos aparte.
+// El pie viene como un solo texto del backend: la fecha de generación y el aviso van en párrafos aparte.
 const pie = computed(() => (shell.value?.Footer ?? '').split(/(?<=\.)\s+/).filter(Boolean));
 const nav = ref(null);
 const abierto = ref(null);

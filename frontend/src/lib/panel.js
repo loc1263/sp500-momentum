@@ -1,5 +1,5 @@
 // Lógica pura del Panel SP500 (sin Vue ni DOM): formatos de números, etiquetas, definición de las columnas de las tablas, exportación a CSV
-// y claves de las direcciones de detalle. Portado del proyecto Panel de datos del S&P 500 (Astro).
+// y claves de las direcciones de detalle.
 //
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-03
@@ -48,7 +48,7 @@ export const AVISOS_ACCIONES = {
 export const hrefFicha = (simbolo) => `panel-ficha.html#${encodeURIComponent(simbolo)}`;
 export const hrefCartera = (slug) => `panel-cartera.html#${encodeURIComponent(slug)}`;
 
-// Clave de un archivo de detalle a partir del hash. La ficha usa la misma regla que companyKey en Go; la cartera, el slug en minúsculas.
+// Clave de un archivo de detalle a partir del hash. La ficha usa la misma regla que company_key en el backend; la cartera, el slug en minúsculas.
 export function claveHash(hash, mayusculas = true) {
   let t = String(hash ?? '').replace(/^#/, '');
   try {

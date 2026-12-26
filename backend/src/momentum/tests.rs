@@ -103,7 +103,7 @@ fn a_previous_portfolio_gives_changes_and_tracking() {
     assert_eq!(c.seguimiento.len(), 1);
     let s = &c.seguimiento[0];
     assert_eq!((s.fecha_senal.as_str(), s.entrada.as_str(), s.hasta.as_str(), s.cerrada), ("2026-10-30", "2026-11-02", "2026-12-17", false));
-    assert!(s.rendimiento.is_finite() && s.rendimiento_spy.is_finite() && (s.cobertura - 1.0).abs() < 1e-12);
+    assert!(s.rendimiento.is_finite() && s.rendimiento_spy.is_finite());
 }
 
 #[test]

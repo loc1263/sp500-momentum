@@ -15,7 +15,7 @@ vi.stubGlobal('localStorage', { getItem: (k) => store.get(k) ?? null, setItem: (
 const datos = (page, activa) => ({
   Page: page, SiteName: 'Momentum y Scores', Title: 'Titulo', Sub: 'sub', Footer: 'pie',
   Home: { Label: 'Home', Href: 'index.html', Active: false }, About: { Label: 'About', Href: 'about.html', Active: false },
-  Groups: [{ Label: 'Grupo', On: true, Links: [{ Label: 'Top', Href: 'index.html', Active: activa === 0 }, { Label: 'ETFs', Href: 'etfq.html', Active: activa === 1 }] }],
+  Groups: [{ Label: 'Grupo', Links: [{ Label: 'Top', Href: 'index.html', Active: activa === 0 }, { Label: 'ETFs', Href: 'etfq.html', Active: activa === 1 }] }],
 });
 
 async function montar() {
@@ -32,7 +32,7 @@ describe('AppShell', () => {
     document.documentElement.dataset.theme = 'dark';
   });
 
-  it('pinta la cáscara de Go y el contenido', async () => {
+  it('pinta la cáscara del backend y el contenido', async () => {
     shell.value = datos('index', 0);
     const w = await montar();
     expect(w.find('h1').text()).toBe('Momentum y Scores');

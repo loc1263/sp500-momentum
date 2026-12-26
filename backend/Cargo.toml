@@ -13,11 +13,11 @@ chrono = { version = "0.4", default-features = false, features = ["std", "clock"
 chrono-tz = "0.10"
 regex = "1"
 rohoo = { git = "https://github.com/loc1263/rohoo" }
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "raw_value", "float_roundtrip"] }
 thiserror = "2"
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "sync", "fs", "signal"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "sync"] }
 toml = "0.9"
 csv = "1"
 flate2 = "1"
@@ -27,7 +27,7 @@ scraper = "0.23"
 html-escape = "0.2"
 indexmap = "2"
 roxmltree = "0.20"
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 tempfile = "3"

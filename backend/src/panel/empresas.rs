@@ -32,10 +32,6 @@ pub fn simbolo_yahoo(s: &str) -> String {
     s.replace('.', "-")
 }
 
-pub fn simbolo_sec(s: &str) -> String {
-    s.replace('.', "-")
-}
-
 /// Lee el CSV de constituyentes por nombre de columna, aunque haya otras columnas con comas.
 pub fn leer_empresas(texto: &str) -> Result<Vec<Empresa>> {
     let mut rd = csv::ReaderBuilder::new().has_headers(false).flexible(true).from_reader(texto.as_bytes());
@@ -129,7 +125,7 @@ mod tests {
         assert!(leer_empresas("Symbol,Security,GICS Sector,GICS Sub-Industry\n../x,A,B,C\n").is_err());
         assert!(leer_empresas("").is_err());
         assert!(simbolo_valido("BF-B") && !simbolo_valido("bf") && !simbolo_valido("A/B") && !simbolo_valido(""));
-        assert_eq!((simbolo_yahoo("BRK.B").as_str(), simbolo_sec("BF.B").as_str()), ("BRK-B", "BF-B"));
+        assert_eq!((simbolo_yahoo("BRK.B").as_str(), simbolo_yahoo("BF.B").as_str()), ("BRK-B", "BF-B"));
     }
 
     #[test]

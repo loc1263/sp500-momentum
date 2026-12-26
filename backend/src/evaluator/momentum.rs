@@ -49,7 +49,7 @@ pub fn stored_bars(d: &Connection) -> HashMap<String, Vec<Px>> {
     if !db::fetched_today(d, OHLCV_FETCHED_KEY) {
         return HashMap::new();
     }
-    let since = dateutil::day(dateutil::go_add_months(dateutil::today(), -12));
+    let since = dateutil::day(dateutil::add_months_overflow(dateutil::today(), -12));
     match repo::ohlcv_closes(d, &since) {
         Err(e) => {
             log::debug!("Sin cierres guardados para el evaluador: {e}");
@@ -81,7 +81,7 @@ pub fn returns_of(bars: &[Px]) -> (f64, f64) {
 /// atrás.
 fn return_since(bars: &[Px], months: i32) -> f64 {
     let Some(last) = bars.last() else { return NAN };
-    let target = dateutil::go_add_months(last.date, -months);
+    let target = dateutil::add_months_overflow(last.date, -months);
     for b in bars.iter().rev() {
         if b.date > target {
             continue;

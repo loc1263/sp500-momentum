@@ -1,13 +1,13 @@
-// Lógica pura de las tablas genéricas (sin Vue ni DOM): normaliza las filas de Go a un modelo común, filtra, ordena y pagina.
+// Lógica pura de las tablas genéricas (sin Vue ni DOM): normaliza las filas del backend a un modelo común, filtra, ordena y pagina.
 //
 // Dos orígenes de filas, que acá quedan en la misma forma:
 //   - inline (tablas chicas, en data/<página>.json): { Cells, Class, Href, Search, Attrs } con celdas { Text, Class, V, Title, Dot, Href,
-//     Ext, Strong, PillLevel, HTML, Views };
-//   - compactas (tablas grandes, public/tablas/<nombre>.json, las arma table_data.go): { c clase, h href, q búsqueda, a { clave: valor },
+//     Ext, Strong, PillLevel, Views };
+//   - compactas (tablas grandes, public/tablas/<nombre>.json, las arma el backend): { c clase, h href, q búsqueda, a { clave: valor },
 //     k: [celdas] } con celdas { c clase, t texto, i título, h enlace, v valor para ordenar, x enlace externo, s negrita, d punto,
-//     p distintivo, w vistas, m HTML }.
+//     p distintivo, w vistas }.
 //
-// Modelo común: fila { cls, href, q, attrs, cells } y celda { text, cls, v, title, href, ext, strong, dot, pill, html, views }.
+// Modelo común: fila { cls, href, q, attrs, cells } y celda { text, cls, v, title, href, ext, strong, dot, pill, views }.
 //
 // Fecha: 2026-11-19
 
@@ -17,11 +17,11 @@ const collator = new Intl.Collator('es');
 
 const celdaInline = (c) => ({
   text: c.Text ?? '', cls: c.Class || '', v: c.V || undefined, title: c.Title || '', href: c.Href ? safeHref(c.Href) : '', ext: !!c.Ext, strong: !!c.Strong,
-  dot: c.Dot || '', pill: c.PillLevel || '', html: c.HTML || '', views: c.Views || '',
+  dot: c.Dot || '', pill: c.PillLevel || '', views: c.Views || '',
 });
 const celdaCompacta = (c) => ({
   text: c.t ?? '', cls: c.c || '', v: c.v || undefined, title: c.i || '', href: c.h ? safeHref(c.h) : '', ext: !!c.x, strong: !!c.s, dot: c.d || '',
-  pill: c.p || '', html: c.m || '', views: c.w || '',
+  pill: c.p || '', views: c.w || '',
 });
 
 export const filaInline = (r) => ({
@@ -34,8 +34,7 @@ export const filaCompacta = (r) => ({
 // Valor para ordenar: el crudo si existe; si no, null en columnas numéricas y el texto en las de texto.
 export const sortValue = (raw, text, type) => (raw === undefined || raw === '' ? (type === 'num' ? null : text) : Number(raw));
 
-const textoDe = (c) => (c.html ? c.html.replace(/<[^>]*>/g, '') : c.text);
-const valorDe = (r, i, type) => sortValue(r.cells[i]?.v, String(textoDe(r.cells[i] ?? { text: '' })).trim(), type);
+const valorDe = (r, i, type) => sortValue(r.cells[i]?.v, String(r.cells[i]?.text ?? '').trim(), type);
 
 // La celda (o encabezado) con vistas solo se ve si incluye la vista elegida; sin vista elegida (null) se ven todas.
 export const enVista = (views, view) => view === null || view === undefined || !views || views.split(' ').includes(view);

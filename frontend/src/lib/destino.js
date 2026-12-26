@@ -1,4 +1,4 @@
-// Convierte los hrefs relativos que arma Go (visor.html, empresa.html#AAPL) en destinos del router.
+// Convierte los hrefs relativos que arma el backend (visor.html, empresa.html#AAPL) en destinos del router.
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-01
 

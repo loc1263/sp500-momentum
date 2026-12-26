@@ -222,12 +222,11 @@ mod tests {
             precio: 10.0,
         };
         Payload {
-            generado: "x".into(),
             fecha_senal: "2026-11-30".into(),
             fecha_operacion: "2026-12-01".into(),
             proxima_senal: "2026-12-31".into(),
             parametros: Parametros { formacion: 12, salto: 1, regresion: 36, ajustada_por_riesgo: true, vol_dias: 60 },
-            universo: Universo { indice: 503, con_precios: 500, con_senal: 495 },
+            universo: Universo { indice: 503, con_senal: 495 },
             carteras: vec![Cartera { acciones: 10, tope_accion: 0.15, tope_sector: 0.3, cupo_sector: 3, previa: None, cambios: None, posiciones: (1..=30).map(pos).collect(), sectores: vec![], caja: 0.12, seguimiento: vec![] }],
             diaria: Some(Diaria {
                 acciones: 10,

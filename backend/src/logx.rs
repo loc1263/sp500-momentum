@@ -18,6 +18,7 @@ pub struct Options {
     pub debug_file: String,
     pub console_file: String,
     pub keep_days: i64,
+    pub max_mb: i64,
 }
 
 struct Logger {
@@ -85,10 +86,14 @@ fn stamp() -> String {
 
 impl Log for Logger {
     fn enabled(&self, m: &Metadata) -> bool {
-        m.level() <= Level::Debug
+        // El DEBUG de las dependencias (html5ever, sobre todo) no se guarda: llenaba cientos de MB.
+        m.level() <= Level::Info || m.target().starts_with(env!("CARGO_CRATE_NAME"))
     }
 
     fn log(&self, r: &Record) {
+        if !self.enabled(r.metadata()) {
+            return;
+        }
         let text = r.args().to_string();
         let tag = match r.level() {
             Level::Error => "ERROR",
@@ -123,13 +128,14 @@ impl Log for Logger {
     fn flush(&self) {}
 }
 
-fn open_append(dir: &Path, name: &str, keep_days: i64) -> Option<File> {
+fn open_append(dir: &Path, name: &str, keep_days: i64, max_mb: i64) -> Option<File> {
     if name.is_empty() {
         return None;
     }
     std::fs::create_dir_all(dir).ok()?;
     let path: PathBuf = dir.join(name);
     prune(&path, keep_days);
+    cap(&path, max_mb.max(0) as u64 * 1024 * 1024);
     OpenOptions::new().create(true).append(true).open(path).ok()
 }
 
@@ -148,12 +154,23 @@ fn prune(path: &Path, keep_days: i64) {
     let _ = std::fs::write(path, kept);
 }
 
+/// Si el archivo pasa de `max_bytes`, deja solo el final, desde una línea completa.
+fn cap(path: &Path, max_bytes: u64) {
+    if max_bytes == 0 || std::fs::metadata(path).map_or(true, |m| m.len() <= max_bytes) {
+        return;
+    }
+    let Ok(data) = std::fs::read(path) else { return };
+    let tail = &data[data.len().saturating_sub(max_bytes as usize)..];
+    let start = tail.iter().position(|b| *b == b'\n').map_or(0, |i| i + 1);
+    let _ = std::fs::write(path, &tail[start..]);
+}
+
 /// Instala el logger global. Se puede llamar una sola vez; las siguientes se ignoran.
 pub fn init(o: &Options) {
     let dir = Path::new(&o.dir);
     let logger = Logger {
-        debug: Mutex::new(open_append(dir, &o.debug_file, o.keep_days)),
-        console: Mutex::new(if std::env::var_os(NO_MIRROR_ENV).is_some() { None } else { open_append(dir, &o.console_file, o.keep_days) }),
+        debug: Mutex::new(open_append(dir, &o.debug_file, o.keep_days, o.max_mb)),
+        console: Mutex::new(if std::env::var_os(NO_MIRROR_ENV).is_some() { None } else { open_append(dir, &o.console_file, o.keep_days, o.max_mb) }),
     };
     if LOGGER.set(logger).is_ok() {
         let _ = log::set_logger(LOGGER.get().expect("logger")).map(|()| log::set_max_level(LevelFilter::Debug));
@@ -299,6 +316,15 @@ mod tests {
         let c = "[32mOK[0m";
         assert_eq!(strip_ansi(c), "OK");
         assert_eq!(visible_len(c), 2);
+    }
+
+    #[test]
+    fn cap_keeps_the_last_whole_lines() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("x.log");
+        std::fs::write(&p, "uno\ndos\ntres\n").unwrap();
+        cap(&p, 7);
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "tres\n");
     }
 
     #[test]

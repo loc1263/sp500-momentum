@@ -32,10 +32,6 @@ macro_rules! codes {
 codes! {
     CFG_MISSING = ("TOP-CFG-001", "warning", "No existe el archivo de configuración",
         "Se usan los valores por defecto. Crea config.toml o pasa --config con la ruta correcta.");
-    CFG_BAD_DATES = ("TOP-CFG-002", "error", "start_date no es anterior a end_date",
-        "Corrige [backtest] start_date / end_date o backtest_years en config.toml.");
-    CFG_SHORT_HISTORY = ("TOP-CFG-003", "warning", "El período del backtest empieza antes del histórico descargado",
-        "Sube [data] history_years (debe superar el mayor período + 1 año).");
     CFG_UNKNOWN_KEY = ("TOP-CFG-004", "error", "Sección o clave desconocida en la configuración",
         "Casi siempre es un typo en config.toml: compáralo con backend/config.toml.");
     CFG_INVALID = ("TOP-CFG-005", "error", "Valor inválido en la configuración",
@@ -45,8 +41,6 @@ codes! {
         "Revisa la conexión; se usa lo guardado en SQLite. Reintenta o usa --no-cache.");
     NET_FALLBACK = ("TOP-NET-002", "warning", "Se usa la composición guardada en SQLite",
         "Los datos pueden estar desactualizados; vuelve a correr cuando haya conexión.");
-    NET_CURRENT_LIST = ("TOP-NET-003", "error", "Falló la descarga de la lista actual del S&P 500",
-        "Se usa la guardada en SQLite (puede ser vieja). Revisa la conexión.");
     NET_WIKI_FORMAT = ("TOP-NET-004", "error", "No se encontró la tabla de cambios en Wikipedia",
         "Es probable que Wikipedia cambiara el formato de la página; hay que ajustar el lector.");
     NET_RATE_LIMIT = ("TOP-NET-005", "error", "Yahoo limitó las solicitudes (rate limit) y quedaron tickers sin datos",
@@ -58,36 +52,12 @@ codes! {
 
     DAT_BAD_DATES = ("TOP-DAT-001", "warning", "Filas con fecha no interpretable en la tabla de cambios",
         "Se ignoran. Si son muchas, el formato de la fuente cambió.");
-    DAT_NO_HISTORY = ("TOP-DAT-002", "warning", "Sin composición histórica para esa fecha",
-        "Esa fecha queda sin constituyentes; revisa history_years y el CSV histórico.");
-    DAT_NO_SHARES = ("TOP-DAT-003", "warning", "Sin dato de acciones en circulación para algunos tickers",
-        "Su capitalización queda en n/d y no entran en un universo filtrado por capitalización.");
-    DAT_NO_CURRENT = ("TOP-DAT-004", "error", "No hay lista actual del S&P 500",
-        "No se descargó ni existe en SQLite. Corre con conexión a internet.");
     DAT_NO_OHLCV = ("TOP-DAT-006", "warning", "Sin precios de apertura, máximo, mínimo o volumen para algunos tickers",
         "Quedan fuera del score técnico y del ranking final; suele ser un límite de Yahoo o un ticker nuevo. Vuelve a correr más tarde.");
     DAT_NO_FUNDAMENTALS = ("TOP-DAT-005", "warning", "Sin datos financieros para algunos tickers",
         "Quedan fuera del score de salud y del ranking final; suele ser un límite de Yahoo o un ticker nuevo. Vuelve a correr más tarde.");
     DAT_DB_NEWER = ("TOP-DAT-007", "error", "La base SQLite es de una versión más nueva del programa",
         "Actualiza el código (git pull) o usa otra base en [data] db_path; no se modifica la base.");
-
-    BKT_EMPTY = ("TOP-BKT-001", "error", "El backtest no generó ningún rebalanceo",
-        "Revisa las fechas, el histórico descargado y que el universo no sea demasiado chico.");
-    BKT_NO_CONSTITUENTS = ("TOP-BKT-002", "warning", "Sin constituyentes en la fecha de rebalanceo",
-        "Se omite ese rebalanceo.");
-    BKT_FEW_TICKERS = ("TOP-BKT-003", "warning", "Pocos tickers disponibles en la fecha de rebalanceo",
-        "Se omiten esos rebalanceos (menos de 10 candidatos); se avisa una vez por universo y período con el rango de fechas. Frecuente en mega-cap con períodos largos.");
-    BKT_SHORT_WINDOW = ("TOP-BKT-004", "warning", "Ventana de precios insuficiente para rankear",
-        "Se omite ese rebalanceo.");
-    BKT_NO_PRICES = ("TOP-BKT-005", "warning", "Sin precios para mantener la selección durante el período",
-        "El retorno de ese período no se computa.");
-    BKT_TERM_FAILED = ("TOP-BKT-006", "warning", "Un plazo/calendario de arranque no produjo resultado",
-        "Se omite ese calendario; el resto continúa.");
-
-    ACT_SHORT_WINDOW = ("TOP-ACT-001", "error", "No hay ruedas de precios suficientes",
-        "Descarga más historia (--no-cache) o reduce el plazo en meses.");
-    ACT_GAPS = ("TOP-ACT-002", "warning", "Tickers con huecos en la ventana quedan fuera del ranking",
-        "Misma regla que el backtest. Revisa si Yahoo falló para esos tickers y reintenta.");
 
     ETF_NO_RISK_FREE = ("TOP-ETF-005", "warning", "La referencia libre de riesgo no está disponible",
         "El score se calcula sin restarla (los ETFs casi sin riesgo quedan arriba). Revisa [etfq] risk_free_ticker: debe ser un ETF de las gestoras y tener historia completa.");

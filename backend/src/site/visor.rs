@@ -58,7 +58,7 @@ fn label(col: &str) -> String {
     .to_string()
 }
 
-/// Un número como lo imprime `fmt.Sprint` de Go: el más corto que lo recupera, con exponente desde 1e6 o bajo 1e-4.
+/// Un número en la forma más corta que lo recupera, con exponente desde 1e6 o bajo 1e-4.
 fn sprint_f64(x: f64) -> String {
     if x == 0.0 {
         return "0".into();
@@ -267,7 +267,7 @@ mod tests {
     }
 
     #[test]
-    fn go_style_number_printing() {
+    fn number_printing() {
         assert_eq!((sprint_f64(1892.0), sprint_f64(0.5), sprint_f64(1e21), sprint_f64(1.5e-7), sprint_f64(-3.25)), ("1892".into(), "0.5".into(), "1e+21".into(), "1.5e-07".into(), "-3.25".into()));
         assert_eq!((sprint_f64(123456.0), sprint_f64(1234567.0)), ("123456".into(), "1.234567e+06".into()));
         assert_eq!((group_es(5122.4), group_es(-12345.0), group_es(999.0)), ("5122".into(), "-12.345".into(), "999".into()));

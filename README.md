@@ -1,8 +1,9 @@
 # sp500-momentum-top-n-golang
 
-**Momentum y Scores.** Estrategia de momentum sobre el S&P 500: cada N meses se compran, con ponderación igual, las N
-acciones que más subieron en los últimos N meses. El proyecto muestra qué elegiría hoy esa estrategia en un sitio web
-estático. Además rankea ETFs y acciones con un modelo por score, para EE. UU.
+**Momentum y Scores.** Estrategia de momentum residual sobre el S&P 500: cada mes se eligen las acciones que más subieron
+entre 12 y 2 meses atrás una vez descontado lo que explican el mercado, el tamaño y el valor, y se ponderan por el inverso de
+su volatilidad (carteras de 10 y de 20 acciones). El proyecto muestra qué elegiría hoy esa estrategia en un sitio web
+estático, con cada tabla descargable en CSV. Además rankea ETFs y acciones con un modelo por score, para EE. UU.
 
 **Ver el sitio: https://loc1263.github.io/sp500-momentum-top-n-golang/** (se actualiza solo cada día hábil).
 
@@ -13,7 +14,7 @@ estático. Además rankea ETFs y acciones con un modelo por score, para EE. UU.
 
 La barra de pestañas tiene nueve grupos: **Momentum** (Momentum residual), **ETFs**, **Acciones por score**, **Análisis fundamental** (Evaluador de empresas), **Visor**, **Sectores**, **Panel SP500**, **Desviación estándar** y **Grafo**.
 
-- **Momentum residual**: las carteras de hoy, de 10 y de 20 acciones (dos tablas) (las mejores del S&P 500 por retorno 12-2 sobre residuos de mercado, tamaño y valor, ponderadas por el inverso de la volatilidad), con cambios, peso por sector y seguimiento.
+- **Momentum residual**: las carteras de hoy, de 10 y de 20 acciones, una tabla debajo de la otra: las mejores del S&P 500 por retorno 12-2 sobre residuos de mercado, tamaño y valor, ponderadas por el inverso de la volatilidad y con tope por acción y por sector. Muestra los cambios contra la cartera anterior, el peso por sector y el seguimiento, y cada tabla se descarga en CSV.
 - **ETFs por gestora**: los ETFs de iShares, Vanguard, SPDR, Invesco y Schwab, con momentum y calidad (costo y tamaño).
 - **Modelo por score (EEUU)**: score de momentum, de salud financiera y técnico para cada acción del S&P 500, y Markowitz sobre las mejores.
 - **Evaluador de empresas**: análisis fundamental propio de cada acción del S&P 500 (rentabilidad, crecimiento, caja, deuda, valoración, tendencia y comparación con competidores), con un veredicto por categoría. Es independiente de los scores.

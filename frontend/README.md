@@ -12,7 +12,7 @@ npm run preview
 npm test           # vitest + jsdom + @vue/test-utils (src/**/*.test.js)
 ```
 
-- Rutas: las mismas direcciones `.html` de siempre (`visor.html`, `empresa.html#AAPL`), así los enlaces que arma Go
+- Rutas: las mismas direcciones `.html` de siempre (`visor.html`, `empresa.html#AAPL`), así los enlaces que arma el backend
   siguen valiendo. El hash lleva el estado (ticker). La lista de páginas está en `src/pages.js`.
 - Al construir, un plugin de `vite.config.js` copia `dist/index.html` a un `.html` por ruta y a `404.html`, para que abrir o recargar una dirección
   responda 200 en GitHub Pages.

@@ -133,7 +133,7 @@ describe('DataTable con las filas en un JSON', () => {
       k: [
         cell('<img src=x onerror="window.hackeado=1">', { h: 'https://stockanalysis.com/stocks/a/', x: true }),
         cell('1', { h: 'javascript:alert(2)', s: true }),
-        cell('2', { m: '<svg class="spark"></svg>' }),
+        cell('2'),
       ],
     };
     const { w } = await montar({ rows: [sucia, { k: [cell('Punto', { d: 'good', i: 'Bien' }), cell('N', { p: 'warn' }), cell('x', { s: true })] }] });
@@ -146,7 +146,6 @@ describe('DataTable con las filas en un JSON', () => {
     expect(a1.find('strong').exists()).toBe(true);
     expect(a2.attributes('href')).toBe('#');
     expect(w.find('tbody tr').attributes('data-href')).toBe('#');
-    expect(w.find('tbody .spark').exists()).toBe(true);
     const fila2 = w.findAll('tbody tr[data-row]')[1];
     expect(fila2.find('.dotv.good').attributes('title')).toBe('Bien');
     expect(fila2.find('.sr').text()).toBe('Punto');
@@ -171,7 +170,7 @@ describe('DataTable con las filas en un JSON', () => {
   });
 });
 
-describe('DataTable con filas inline (Go)', () => {
+describe('DataTable con filas inline', () => {
   it('pagina el orden de origen y no usa fetch', async () => {
     globalThis.fetch = vi.fn();
     const rows = ['Uno', 'Dos', 'Tres'].map((n) => ({ Cells: [{ Text: n, Class: '' }, { Text: '-', Class: 'r', V: '' }], Class: '', Href: '', Search: n.toLowerCase(), Attrs: null }));

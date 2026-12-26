@@ -1,4 +1,4 @@
-// Pruebas de la navegación SPA con los enlaces de Go: qué hrefs son páginas del sitio y qué clics interceptan.
+// Pruebas de la navegación SPA con los enlaces del backend: qué hrefs son páginas del sitio y qué clics interceptan.
 //
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-01

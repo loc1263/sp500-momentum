@@ -26,7 +26,6 @@ use serde_json::Value;
 use crate::report::Report;
 use crate::{etfq as etfq_data, gojson, momentum as momentum_data, visor as visor_data};
 
-pub use evaluator::Payload as EvaluatorPayload;
 use shell::Meta;
 
 /// Datos de las páginas; `None` significa que ese JSON no existe todavía.
@@ -92,7 +91,7 @@ pub fn load_inputs(p: &Paths) -> Result<Inputs> {
     })
 }
 
-/// Escribe el valor como `encoding/json` de Go con el HTML sin escapar: números `1` y no `1.0`, un salto de línea al final.
+/// Escribe el valor con el HTML sin escapar: números `1` y no `1.0`, un salto de línea al final.
 pub fn go_json(v: &Value) -> String {
     let mut out = String::new();
     write_value(v, &mut out);
@@ -232,7 +231,7 @@ mod tests {
         assert!(about.contains("Ejecute topwx export"));
         let grafo: Value = serde_json::from_str(&std::fs::read_to_string(data.join("grafo.json")).unwrap()).unwrap();
         assert_eq!((grafo["Page"].as_str(), grafo["Body"].is_null()), (Some("grafo"), true));
-        for f in ["index", "etfq", "quant", "evaluador", "visor", "sector", "desviacion", "panel", "panel-ficha", "panel-cartera"] {
+        for f in ["index", "etfq", "modelo", "evaluador", "visor", "sector", "desviacion", "panel", "panel-ficha", "panel-cartera"] {
             assert!(data.join(format!("{f}.json")).exists(), "{f}");
         }
     }

@@ -1,4 +1,4 @@
-// Ficha de la empresa del hash de la ruta: pide empresas/<TICKER>.json (un archivo por empresa, ya formateado por Go) cada vez que el
+// Ficha de la empresa del hash de la ruta: pide empresas/<TICKER>.json (un archivo por empresa, ya formateado por el backend) cada vez que el
 // hash cambia y recuerda el ejercicio elegido en los diagramas de flujos.
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-01

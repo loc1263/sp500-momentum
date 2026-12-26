@@ -10,7 +10,6 @@ pub const EXCLUDED_AUM: &str = "aum";
 
 #[derive(Debug, Clone)]
 pub struct QualityInput {
-    pub ticker: String,
     pub category: String,
     pub score: f64,
     pub ter: Option<f64>,
@@ -28,7 +27,6 @@ pub struct QualityParams {
 
 #[derive(Debug, Clone, Default)]
 pub struct QualityRow {
-    pub ticker: String,
     pub rank: usize,
     pub ter_pct: Option<f64>,
     pub aum_pct: Option<f64>,
@@ -57,7 +55,7 @@ fn mid_rank_percentiles(values: &[f64], higher_better: bool) -> Vec<f64> {
 }
 
 pub fn score_quality(input: &[QualityInput], p: &QualityParams) -> Vec<QualityRow> {
-    let mut rows: Vec<QualityRow> = input.iter().map(|e| QualityRow { ticker: e.ticker.clone(), ..Default::default() }).collect();
+    let mut rows = vec![QualityRow::default(); input.len()];
     let mut eligible = Vec::new();
     for (i, e) in input.iter().enumerate() {
         if e.ter.is_some_and(|t| p.max_ter > 0.0 && t > p.max_ter) {
@@ -133,8 +131,8 @@ fn percentiles_of(
 mod tests {
     use super::*;
 
-    fn inp(t: &str, cat: &str, score: f64, ter: Option<f64>, aum: Option<f64>) -> QualityInput {
-        QualityInput { ticker: t.into(), category: cat.into(), score, ter, aum }
+    fn inp(_t: &str, cat: &str, score: f64, ter: Option<f64>, aum: Option<f64>) -> QualityInput {
+        QualityInput { category: cat.into(), score, ter, aum }
     }
 
     fn params(weight: f64) -> QualityParams {

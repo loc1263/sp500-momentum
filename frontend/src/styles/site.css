@@ -343,7 +343,7 @@ svg circle { fill: var(--accent); }
 .mcard svg, .mcard .years { max-width: none; }
 .mcard .note { font-size: var(--fs-xs); }
 
-/* Diagramas de flujos de la ficha de empresa (Sankey en SVG que arma Go) */
+/* Diagramas de flujos de la ficha de empresa (Sankey en SVG que arma el backend) */
 .flows { margin-top: var(--space-5); display: grid; gap: var(--space-3); }
 .flows-h { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-3); }
 .flows-h h3 { margin: 0; }

@@ -1,4 +1,4 @@
-// Pruebas de la lógica pura de las tablas (table.js): normalización de filas de Go, filtros, orden, vistas y paginación.
+// Pruebas de la lógica pura de las tablas (table.js): normalización de filas del backend, filtros, orden, vistas y paginación.
 //
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-01
@@ -19,11 +19,11 @@ const base = { filters: {}, bools: {}, q: '', sort: null, desc: false, original:
 const nombres = (rows) => rows.map((r) => r.cells[0].text);
 
 describe('normalización', () => {
-  it('lleva las filas compactas y las de Go al mismo modelo', () => {
-    const c = filaCompacta({ c: 'x', h: 'visor.html', q: 'a', a: { k: '1' }, k: [cell('T', { s: true, w: 'v1', i: 'ayuda', m: '<b>1</b>' })] });
-    const i = filaInline({ Class: 'x', Href: 'visor.html', Search: 'a', Attrs: { k: '1' }, Cells: [{ Text: 'T', Strong: true, Views: 'v1', Title: 'ayuda', HTML: '<b>1</b>' }] });
+  it('lleva las filas compactas y las inline al mismo modelo', () => {
+    const c = filaCompacta({ c: 'x', h: 'visor.html', q: 'a', a: { k: '1' }, k: [cell('T', { s: true, w: 'v1', i: 'ayuda' })] });
+    const i = filaInline({ Class: 'x', Href: 'visor.html', Search: 'a', Attrs: { k: '1' }, Cells: [{ Text: 'T', Strong: true, Views: 'v1', Title: 'ayuda' }] });
     expect(c).toEqual(i);
-    expect(c.cells[0]).toMatchObject({ text: 'T', strong: true, views: 'v1', title: 'ayuda', html: '<b>1</b>' });
+    expect(c.cells[0]).toMatchObject({ text: 'T', strong: true, views: 'v1', title: 'ayuda' });
   });
 
   it('descarta enlaces peligrosos y deja los relativos y http(s)', () => {

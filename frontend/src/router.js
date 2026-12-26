@@ -1,4 +1,4 @@
-// Rutas del sitio: las mismas direcciones .html de siempre (los hrefs que arma Go siguen valiendo) y el hash libre para el estado.
+// Rutas del sitio: las mismas direcciones .html de siempre (los hrefs que arma el backend siguen valiendo) y el hash libre para el estado.
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-01
 

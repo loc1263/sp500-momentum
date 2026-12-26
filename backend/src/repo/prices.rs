@@ -68,28 +68,6 @@ pub fn last_dates(d: &Connection) -> Result<HashMap<String, String>> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-pub fn latest_price_date(d: &Connection) -> Result<String> {
-    let v: Option<String> = d.query_row("SELECT MAX(date) FROM prices", [], |r| r.get(0))?;
-    Ok(v.unwrap_or_default())
-}
-
-/// Último cierre de cada ticker hasta `day` inclusive.
-pub fn closes_on_or_before(d: &Connection, tickers: &[String], day: &str) -> Result<HashMap<String, f64>> {
-    if tickers.is_empty() {
-        return Ok(HashMap::new());
-    }
-    let marks = vec!["?"; tickers.len()].join(", ");
-    let sql = format!(
-        "SELECT p.ticker, p.close FROM prices p WHERE p.ticker IN ({marks}) AND p.date = \
-         (SELECT MAX(date) FROM prices WHERE ticker = p.ticker AND date <= ?)"
-    );
-    let mut args: Vec<&str> = tickers.iter().map(String::as_str).collect();
-    args.push(day);
-    let mut st = d.prepare(&sql)?;
-    let rows = st.query_map(rusqlite::params_from_iter(args), |r| Ok((r.get::<_, String>(0)?, r.get::<_, f64>(1)?)))?;
-    Ok(rows.collect::<Result<_, _>>()?)
-}
-
 pub fn stored_since(d: &Connection, since: &str) -> Result<HashMap<(String, String), f64>> {
     let mut st = d.prepare("SELECT ticker, date, close FROM prices WHERE date >= ?1")?;
     let rows = st.query_map([since], |r| Ok(((r.get::<_, String>(0)?, r.get::<_, String>(1)?), r.get::<_, f64>(2)?)))?;
@@ -200,7 +178,6 @@ pub fn ohlcv_closes(d: &Connection, since: &str) -> Result<BTreeMap<String, Vec<
 }
 
 pub struct OhlcvFrames {
-    pub open: Prices,
     pub high: Prices,
     pub low: Prices,
     pub close: Prices,
@@ -208,12 +185,12 @@ pub struct OhlcvFrames {
 }
 
 pub fn load_ohlcv(d: &Connection) -> Result<OhlcvFrames> {
-    let mut st = d.prepare("SELECT ticker, date, open, high, low, close, volume FROM ohlcv")?;
-    let mut cols: [Vec<PriceRow>; 5] = Default::default();
+    let mut st = d.prepare("SELECT ticker, date, high, low, close, volume FROM ohlcv")?;
+    let mut cols: [Vec<PriceRow>; 4] = Default::default();
     let rows = st.query_map([], |r| {
         let t: String = r.get(0)?;
         let day: String = r.get(1)?;
-        let vals: [Option<f64>; 5] = [r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?];
+        let vals: [Option<f64>; 4] = [r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?];
         Ok((t, day, vals))
     })?;
     for r in rows {
@@ -225,9 +202,9 @@ pub fn load_ohlcv(d: &Connection) -> Result<OhlcvFrames> {
         }
     }
     // Una fecha reciente con barras de unos pocos tickers deja NaN en todos los demás: se recorta esa cola.
-    let close = Prices::from_rows(&cols[3]).trim_empty_tail();
+    let close = Prices::from_rows(&cols[2]).trim_empty_tail();
     let align = |r: &[PriceRow]| align_to(&Prices::from_rows(r), &close);
-    Ok(OhlcvFrames { open: align(&cols[0]), high: align(&cols[1]), low: align(&cols[2]), volume: align(&cols[4]), close: close.clone() })
+    Ok(OhlcvFrames { high: align(&cols[0]), low: align(&cols[1]), volume: align(&cols[3]), close: close.clone() })
 }
 
 fn align_to(p: &Prices, reference: &Prices) -> Prices {
@@ -262,11 +239,7 @@ mod tests {
         assert_eq!(m.tickers, ["A", "C"]);
         assert!(has_prices(&d));
         assert_eq!(last_dates(&d).unwrap()["C"], "2024-01-03");
-        assert_eq!(latest_price_date(&d).unwrap(), "2024-01-03");
         assert_eq!(price_matrix_since(&d, "2024-01-03").unwrap().rows(), 1);
-        let c = closes_on_or_before(&d, &["A".into(), "C".into()], "2024-01-02").unwrap();
-        assert_eq!(c["A"], 1.0);
-        assert!(!c.contains_key("C"));
         delete_price_tickers(&mut d, &["A".into()]).unwrap();
         assert_eq!(delete_prices_before(&d, "2024-02-01").unwrap(), 1);
     }

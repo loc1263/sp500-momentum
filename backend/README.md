@@ -52,8 +52,8 @@ src/logx.rs       log a archivo y a consola, y tablas de texto; console.rs, resu
 src/db.rs         SQLite: migraciones (PRAGMA user_version) y metadatos de caché
 src/repo/         todo el SQL del proyecto
 src/yahoo.rs      rohoo con ritmo de requests, reintentos ante rate limit y clasificación de errores
-src/market/       composición del S&P 500 (CSV + Wikipedia) y precios
-src/momentum/     momentum residual: factores con ETF, señal 12-2 sobre residuos, pesos por inverso de la volatilidad y seguimiento
+src/market/       composición del S&P 500 (CSV + Wikipedia) y precios (el modelo por score)
+src/momentum/     momentum residual: factores con ETF, señal 12-2 sobre residuos, selección con cupo por sector, pesos por inverso de la volatilidad (una cartera por `[[momentum.portfolios]]`) y seguimiento
 src/etf.rs        score de momentum ajustado por riesgo de un ETF (lo usa etfq)
 src/etfq/         ETFs de iShares, Vanguard, SPDR, Invesco y Schwab: momentum y calidad (TER y AUM)
 src/quant/        scores de momentum, salud y técnico, Markowitz (puntos interiores) y el JSON del modelo
@@ -67,7 +67,8 @@ src/report.rs     el JSON de datos (ETFs y modelo por score)
 src/site/         datos del sitio (un JSON por página para la app Vue de ../frontend): Visor, Momentum, ETFs, Quant, Evaluador, Sectores, Panel SP500 y About
 src/xlsx.rs       escritor mínimo de archivos .xlsx (colores y formatos de número); lo usa el sitio
 src/history.rs    historial de las carteras de momentum y de ETFs en JSON versionado (la base SQLite es solo caché)
-src/cleanup.rs    limpieza de caché vencida y precios fuera de la ventana
+src/testutil.rs   datos sintéticos para las pruebas
+src/cleanup.rs    limpieza de caché vencida, precios fuera de la ventana y archivos en desuso
 src/pipeline.rs   el pipeline completo
 ```
 

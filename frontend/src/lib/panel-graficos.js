@@ -1,5 +1,4 @@
-// Especificaciones de los gráficos del Panel SP500 (datos y diseño para Plotly), armadas con los datos de cada página. Portado del
-// proyecto Panel de datos del S&P 500 (Astro).
+// Especificaciones de los gráficos del Panel SP500 (datos y diseño para Plotly), armadas con los datos de cada página.
 //
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-03

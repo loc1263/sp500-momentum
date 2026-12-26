@@ -24,7 +24,7 @@ pub struct Downloader {
 #[derive(Default)]
 pub struct FetchResult {
     pub rows: Vec<PriceRow>,
-    /// Solo si se pidió con OHLCV: las últimas `OHLCV_DAYS` de cada ticker.
+    /// Las últimas `OHLCV_DAYS` de cada ticker.
     pub ohlcv: Vec<OhlcvRow>,
     pub no_data: Vec<String>,
     pub gone: HashSet<String>,
@@ -75,20 +75,12 @@ struct Fetched {
 }
 
 impl Downloader {
-    pub async fn fetch(&self, tickers: &[String], start: &str, end: &str, batch_size: usize) -> Result<FetchResult> {
-        self.fetch_with(tickers, start, end, batch_size, false).await
-    }
-
-    /// Baja las barras diarias y saca de ellas los precios ajustados de [start, end). Con `with_ohlcv` pide además la ventana de
-    /// `OHLCV_DAYS` hasta hoy y devuelve también esas filas: una sola petición por ticker.
-    async fn fetch_with(&self, tickers: &[String], start: &str, end: &str, batch_size: usize, with_ohlcv: bool) -> Result<FetchResult> {
-        let (mut from, to) = (parse_day(start)?, parse_day(end)?);
-        let mut ohlcv_from = String::new();
-        if with_ohlcv {
-            let w = dateutil::today() - Duration::days(OHLCV_DAYS);
-            ohlcv_from = dateutil::day(w);
-            from = from.min(w);
-        }
+    /// Baja las barras diarias y saca de ellas los precios ajustados de [start, end) y las filas OHLCV de los últimos `OHLCV_DAYS`:
+    /// una sola petición por ticker.
+    async fn fetch(&self, tickers: &[String], start: &str, end: &str, batch_size: usize) -> Result<FetchResult> {
+        let ohlcv_start = dateutil::today() - Duration::days(OHLCV_DAYS);
+        let ohlcv_from = dateutil::day(ohlcv_start);
+        let (from, to) = (parse_day(start)?.min(ohlcv_start), parse_day(end)?);
         let mut res = FetchResult::default();
         let batch_size = batch_size.max(1);
         let n_batches = tickers.len().div_ceil(batch_size);
@@ -106,7 +98,7 @@ impl Downloader {
                         }
                     }
                     let prices = by_day.into_iter().map(|(date, close)| PriceRow { ticker: t.clone(), date, close }).collect();
-                    let ohlcv = if with_ohlcv { ohlcv_rows(&t, &bars, &ohlcv_from) } else { vec![] };
+                    let ohlcv = ohlcv_rows(&t, &bars, &ohlcv_from);
                     Ok::<_, rohoo::Error>(Fetched { prices, ohlcv })
                 }
             })
@@ -154,11 +146,6 @@ impl Downloader {
         Ok(res)
     }
 
-    pub async fn download_recent(&self, tickers: &[String], start: &str, end: &str, batch_size: usize) -> Result<Prices> {
-        let res = self.fetch(tickers, start, end, batch_size).await?;
-        Ok(Prices::from_rows(&res.rows))
-    }
-
     pub async fn download_prices(&self, d: &mut Connection, tickers: &[String], start: &str, end: &str, s: &Data) -> Result<()> {
         let known = repo::known_no_data(d, s.no_data_ttl_days)?;
         let (skip, todo): (Vec<&String>, Vec<String>) = {
@@ -170,7 +157,7 @@ impl Downloader {
             log::info!("Precios: {} tickers sin datos en Yahoo (consultados hace menos de {} días) no se vuelven a pedir", skip.len(), s.no_data_ttl_days);
         }
         log::info!("Descargando precios de {} tickers ({start} a {end}) en lotes de {}...", todo.len(), s.batch_size);
-        let mut res = self.fetch_with(&todo, start, end, s.batch_size as usize, true).await?;
+        let mut res = self.fetch(&todo, start, end, s.batch_size as usize).await?;
         if res.rows.is_empty() && !todo.is_empty() && repo::has_prices(d) {
             return Err(errs::NET_YAHOO.error("No se descargó ningún precio; se conservan los guardados (revisa la conexión)"));
         }
@@ -182,7 +169,7 @@ impl Downloader {
         repo::replace_prices(d, &res.rows, &keep)?;
         save_ohlcv(d, &res.ohlcv)?;
         repo::remember_no_data(d, &sorted(&res.gone), &unique_tickers(&res.rows))?;
-        for (k, v) in [("prices_fetched", db::today()), ("prices_start", start.to_string()), ("prices_end", end.to_string())] {
+        for (k, v) in [("prices_fetched", db::today()), ("prices_start", start.to_string())] {
             db::set_meta(d, k, &v)?;
         }
         log::info!("Precios guardados: {} filas | tickers sin datos: {}", res.rows.len(), res.no_data.len() + skip.len());
@@ -216,7 +203,7 @@ impl Downloader {
             let min_last = active.iter().map(|t| last[t].as_str()).min().expect("activos");
             let m = dateutil::parse(min_last).expect("fecha guardada");
             let since = dateutil::day(m - Duration::days(s.price_overlap_days));
-            let res = self.fetch_with(&active, &since, end, s.batch_size as usize, true).await?;
+            let res = self.fetch(&active, &since, end, s.batch_size as usize).await?;
             let stored = repo::stored_since(d, &since)?;
             let mut drift: HashMap<&str, f64> = HashMap::new();
             for r in &res.rows {
@@ -250,7 +237,7 @@ impl Downloader {
             save_ohlcv(d, &keep_ohlcv)?;
         }
         if !refetch.is_empty() {
-            let mut res = self.fetch_with(&refetch, start, end, s.batch_size as usize, true).await?;
+            let mut res = self.fetch(&refetch, start, end, s.batch_size as usize).await?;
             let transient: HashSet<String> = transient_tickers(&res).into_iter().collect();
             let replace: Vec<String> = refetch.iter().filter(|t| !transient.contains(*t)).cloned().collect();
             repo::delete_price_tickers(d, &replace)?;
@@ -261,7 +248,6 @@ impl Downloader {
             log::debug!("Tickers sin datos (delisted/renombrados): {:?}", res.no_data);
         }
         db::set_meta(d, "prices_fetched", &db::today())?;
-        db::set_meta(d, "prices_end", end)?;
         Ok(())
     }
 

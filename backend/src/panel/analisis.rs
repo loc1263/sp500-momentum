@@ -11,7 +11,7 @@ use std::path::Path;
 use std::time::Instant;
 
 use anyhow::{anyhow, Result};
-use chrono::{NaiveDate, Utc};
+use chrono::NaiveDate;
 use serde::Serialize;
 
 use super::carteras::construir_carteras;
@@ -992,7 +992,6 @@ struct ParametrosJson {
 #[derive(Serialize)]
 struct MetaJson {
     version: i64,
-    generado: String,
     fecha_datos: String,
     empresas: usize,
     con_puntaje: usize,
@@ -1006,7 +1005,6 @@ fn json_de_meta(filas: &[FilaScreening], rf: &Referencia, cfg: &Panel, fechas: &
     let sectores: BTreeSet<&str> = filas.iter().map(|f| f.e.sector.as_str()).filter(|s| !s.is_empty()).collect();
     MetaJson {
         version: VERSION_CONTRATO,
-        generado: Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string(),
         fecha_datos: fechas[fechas.len() - 1].clone(),
         empresas: filas.len(),
         con_puntaje: cuenta(&filas.iter().map(|f| f.puntaje).collect::<Vec<_>>()),

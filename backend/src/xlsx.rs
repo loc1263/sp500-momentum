@@ -151,7 +151,7 @@ impl Styles {
     }
 }
 
-/// Escapa texto XML como `xml.EscapeText` de Go (también las comillas, que en atributos hacen falta).
+/// Escapa texto XML (también las comillas, que en atributos hacen falta).
 fn escape(s: &str) -> String {
     let mut o = String::with_capacity(s.len());
     for c in s.chars() {

@@ -3,7 +3,7 @@
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-18
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use chrono::NaiveDate;
 
@@ -149,54 +149,6 @@ impl Prices {
             .collect();
         self.select(&keep)
     }
-
-    /// Tickers sin ningún hueco en toda la ventana.
-    pub fn complete_cols(&self) -> Vec<String> {
-        (0..self.cols())
-            .filter(|&j| (0..self.rows()).all(|i| !self.at(i, j).is_nan()))
-            .map(|j| self.tickers[j].clone())
-            .collect()
-    }
-
-    /// Último valor no NaN de la columna j hasta la fila `row` inclusive.
-    pub fn last_valid(&self, j: usize, row: usize) -> f64 {
-        if self.rows() == 0 {
-            return f64::NAN;
-        }
-        (0..=row.min(self.rows() - 1)).rev().map(|i| self.at(i, j)).find(|v| !v.is_nan()).unwrap_or(f64::NAN)
-    }
-}
-
-/// Une las matrices por fecha y ticker; si un ticker está en varias, gana la primera.
-pub fn merge_columns(parts: &[Option<&Prices>]) -> Prices {
-    let parts: Vec<&Prices> = parts.iter().flatten().copied().collect();
-    let dates: BTreeSet<NaiveDate> = parts.iter().flat_map(|p| p.dates.iter().copied()).collect();
-    let dates: Vec<NaiveDate> = dates.into_iter().collect();
-    let row_of: HashMap<NaiveDate, usize> = dates.iter().enumerate().map(|(i, d)| (*d, i)).collect();
-    let mut tickers = Vec::new();
-    let mut seen = HashSet::new();
-    for p in &parts {
-        for t in &p.tickers {
-            if seen.insert(t.clone()) {
-                tickers.push(t.clone());
-            }
-        }
-    }
-    let mut out = Prices::new(dates, tickers);
-    let n = out.cols();
-    let mut done = HashSet::new();
-    for p in &parts {
-        for (j, t) in p.tickers.iter().enumerate() {
-            if !done.insert(t.clone()) {
-                continue;
-            }
-            let k = out.col[t];
-            for (i, d) in p.dates.iter().enumerate() {
-                out.px[row_of[d] * n + k] = p.at(i, j);
-            }
-        }
-    }
-    out
 }
 
 #[cfg(test)]
@@ -220,9 +172,8 @@ mod tests {
     }
 
     #[test]
-    fn select_reindex_and_complete_cols() {
+    fn select_and_reindex() {
         let p = Prices::from_rows(&rows());
-        assert_eq!(p.complete_cols(), ["A"]);
         let s = p.select(&["B".into(), "Z".into(), "A".into()]);
         assert_eq!(s.tickers, ["B", "A"]);
         assert_eq!(s.at(0, 1), 1.0);
@@ -232,23 +183,12 @@ mod tests {
     }
 
     #[test]
-    fn trim_tail_and_last_valid() {
+    fn trim_tail_and_drop_all_nan() {
         let mut p = Prices::from_rows(&rows());
         p = p.trim_empty_tail();
         assert_eq!(p.rows(), 2);
-        assert_eq!(p.last_valid(1, 1), 2.0);
         let d = Prices::new(vec![dateutil::must_parse("2024-01-01")], vec!["X".into(), "Y".into()]);
         assert_eq!(d.trim_empty_tail().rows(), 0);
         assert_eq!(d.drop_all_nan().cols(), 0);
-    }
-
-    #[test]
-    fn merge_columns_keeps_first_and_unions_dates() {
-        let a = Prices::from_rows(&rows());
-        let b = Prices::from_rows(&[PriceRow { ticker: "A".into(), date: "2024-01-05".into(), close: 7.0 }]);
-        let m = merge_columns(&[Some(&a), None, Some(&b)]);
-        assert_eq!(m.rows(), 3);
-        assert_eq!(m.cols(), 2);
-        assert!(m.at(2, 0).is_nan());
     }
 }

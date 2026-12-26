@@ -8,7 +8,7 @@ import Hint from '../components/Hint.vue';
 import PageGate from '../components/PageGate.vue';
 import { usePage } from '../composables/usePage.js';
 
-const { page, state } = usePage('quant');
+const { page, state } = usePage('modelo');
 const inicial = computed(() => {
   const v = page.value?.Body?.Views ?? [];
   return { filters: { sector: '' }, view: (v.find((x) => x.Selected) ?? v[0])?.Value ?? null };
@@ -114,7 +114,7 @@ const inicial = computed(() => {
       <p>Porcentajes: ROE, márgenes, flujo de caja libre (FCF) sobre ventas, capitalización y utilidad, y distancia a las EMA. «Deuda/Patr.» = deuda sobre patrimonio; «Años FCF+» = parte de los últimos 4 años con flujo libre positivo.</p>
     </details>
 
-    <DataTable url-key="t" src="tablas/quant.json" :cols="page.Body.Cols" :initial="inicial" empty-text="Ninguna acción cumple el filtro." :colspan="page.Body.ColSpan">
+    <DataTable url-key="t" src="tablas/modelo.json" :cols="page.Body.Cols" :initial="inicial" empty-text="Ninguna acción cumple el filtro." :colspan="page.Body.ColSpan">
       <template #controls="{ state: s, count }">
         <div class="tfilters">
           <label>Buscar <input v-model="s.search" type="search" data-search placeholder="ticker o empresa"></label>

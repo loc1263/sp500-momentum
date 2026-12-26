@@ -9,7 +9,7 @@ mod htmltable;
 mod prices;
 
 pub use constituents::*;
-pub use htmltable::{parse_tables, Row, Table};
+pub use htmltable::parse_tables;
 pub use prices::*;
 
 use anyhow::Result;
@@ -23,7 +23,6 @@ use crate::model::Prices;
 pub struct Data {
     pub constituents: Constituents,
     pub prices: Prices,
-    pub history_start: String,
 }
 
 impl Downloader {
@@ -51,6 +50,6 @@ impl Downloader {
         } else {
             load_prices(d)?
         };
-        Ok(Data { constituents, prices, history_start })
+        Ok(Data { constituents, prices })
     }
 }

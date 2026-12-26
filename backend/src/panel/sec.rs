@@ -13,7 +13,7 @@ use rohoo::parallel_map;
 use serde::Deserialize;
 use serde_json::value::RawValue;
 
-use super::empresas::{empresas, simbolo_sec};
+use super::empresas::{empresas, simbolo_yahoo};
 use super::sec_http::ClienteSec;
 use super::{escribir_csv, miles, Informe, Opciones, FECHA, FILE_ACCIONES, FILE_FUNDAMENTALES};
 use crate::config::{self, Config, FundPeriod, Panel};
@@ -205,13 +205,13 @@ pub async fn sec(cfg: &Config, o: &Opciones) -> Result<Informe> {
     let es = empresas(cfg, o).await.map_err(|e| anyhow!("lista de empresas: {e}"))?;
     let tickers: HashMap<String, EntradaTicker> = cli.json(&sc.tickers_url).await.map_err(|e| anyhow!("tickers de la SEC: {e}"))?;
     let ciks: HashMap<String, i64> = tickers.values().map(|t| (t.ticker.to_uppercase(), t.cik_str)).collect();
-    let corte = dateutil::day(dateutil::go_add_months(Utc::now().date_naive(), -12 * anios as i32));
+    let corte = dateutil::day(dateutil::add_months_overflow(Utc::now().date_naive(), -12 * anios as i32));
     let formularios: HashSet<String> = sc.forms.iter().cloned().collect();
 
     let mut tareas: Vec<(String, i64)> = Vec::new();
     let mut fallidos: Vec<String> = Vec::new();
     for e in &es {
-        match ciks.get(&simbolo_sec(&e.simbolo)) {
+        match ciks.get(&simbolo_yahoo(&e.simbolo)) {
             Some(cik) => tareas.push((e.simbolo.clone(), *cik)),
             None => {
                 log::debug!("Panel: sec: {}: sin CIK en la SEC", e.simbolo);

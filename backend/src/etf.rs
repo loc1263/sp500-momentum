@@ -12,7 +12,6 @@ use crate::model::Prices;
 use crate::stats;
 
 pub const TRADING_DAYS_YEAR: f64 = 252.0;
-pub const SMA_DAYS: usize = 200;
 
 #[derive(Debug, Clone)]
 pub struct Score {
@@ -20,9 +19,6 @@ pub struct Score {
     pub rank: usize,
     pub score: f64,
     pub returns: BTreeMap<i64, f64>,
-    pub vol: f64,
-    pub max_dd: f64,
-    pub sma_dist: f64,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -37,8 +33,6 @@ struct Row {
     rets: BTreeMap<i64, f64>,
     ratios: Vec<f64>,
     vol: f64,
-    max_dd: f64,
-    sma_d: f64,
 }
 
 /// Score de cada ETF con historia completa; devuelve también el motivo de exclusión de los que no entran.
@@ -65,20 +59,13 @@ pub fn score_etfs(prices: &Prices, horizons: &[i64], trading_days_per_month: i64
     let window = window.select(&keep);
     let risk_free = if window.has(risk_free) { risk_free } else { "" };
 
-    let n = window.rows();
     let mut rows: Vec<Row> = window
         .tickers
         .iter()
         .map(|t| {
             let series = window.series(t).expect("columna");
             let vol = stats::std(&stats::pct_change(&series)) * TRADING_DAYS_YEAR.sqrt();
-            let (mut peak, mut dd) = (series[0], 0.0f64);
-            for p in &series {
-                peak = peak.max(*p);
-                dd = dd.min(p / peak - 1.0);
-            }
-            let sma_d = series[n - 1] / stats::mean(&series[n.saturating_sub(SMA_DAYS)..]) - 1.0;
-            Row { ticker: t.clone(), rets: BTreeMap::new(), ratios: vec![], vol, max_dd: dd, sma_d }
+            Row { ticker: t.clone(), rets: BTreeMap::new(), ratios: vec![], vol }
         })
         .collect();
     for h in &hs {
@@ -110,7 +97,7 @@ pub fn score_etfs(prices: &Prices, horizons: &[i64], trading_days_per_month: i64
         } else if r.vol < min_vol {
             cash_like.push(r.ticker);
         } else {
-            ranked.push(Score { ticker: r.ticker, rank: 0, score, returns: r.rets, vol: r.vol, max_dd: r.max_dd, sma_dist: r.sma_d });
+            ranked.push(Score { ticker: r.ticker, rank: 0, score, returns: r.rets });
         }
     }
     ranked.sort_by(|a, b| b.score.total_cmp(&a.score));
@@ -157,7 +144,6 @@ mod tests {
         assert!(ex["GAP"].contains("huecos"));
         assert_eq!(s.rows[0].rank, 1);
         assert!(s.rows[0].returns[&3] > s.rows[1].returns[&3]);
-        assert!(s.rows[0].max_dd <= 0.0);
     }
 
     #[test]
