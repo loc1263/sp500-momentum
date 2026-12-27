@@ -4,7 +4,7 @@
 
 import { html, nothing } from '../../vendor/lit.js';
 import '../components/PanelTable.js';
-import '../components/PlotlyChart.js';
+import '../components/GraficoSvg.js';
 import { pageGate, panelSeccion } from '../components/basicos.js';
 import { Pagina } from '../controllers/pagina.js';
 import { Elemento, definir } from '../lib/elemento.js';
@@ -13,7 +13,7 @@ import { columnasMovimientos, columnasRiesgo, columnasSector } from '../lib/pane
 
 const tabla = (columnas, filas, descargable) =>
   html`<panel-table .columnas=${columnas} .filas=${filas} .descargable=${descargable}></panel-table>`;
-const grafico = (spec, alto) => html`<plotly-chart .spec=${spec} .alto=${alto}></plotly-chart>`;
+const grafico = (spec, alto) => html`<grafico-svg .spec=${spec} .alto=${alto}></grafico-svg>`;
 
 export class PanelRiesgoView extends Elemento {
   constructor() {

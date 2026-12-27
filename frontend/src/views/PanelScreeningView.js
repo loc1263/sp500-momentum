@@ -4,7 +4,7 @@
 
 import { html, nothing, repeat } from '../../vendor/lit.js';
 import '../components/PanelTable.js';
-import '../components/PlotlyChart.js';
+import '../components/GraficoSvg.js';
 import { pageGate, panelSeccion } from '../components/basicos.js';
 import { Pagina } from '../controllers/pagina.js';
 import { Elemento, definir } from '../lib/elemento.js';
@@ -37,7 +37,7 @@ export class PanelScreeningView extends Elemento {
       panelSeccion({ titulo: 'Método' }, html`<p>Cada métrica se convierte en un percentil (0–100) <b>dentro del sector</b> de la empresa. <b>Calidad</b> promedia los grupos: ${p.grupos_calidad.join(', ')}. <b>Valor</b> promedia: ${p.grupos_valor.join(', ')}. El puntaje es ${porcentaje(p.peso_calidad)} calidad + ${porcentaje(p.peso_valor)} valor. Las métricas que no tienen sentido para un sector (p. ej. deuda neta/EBITDA en financieras) se omiten, y un múltiplo con pérdidas se trata como dato ausente.</p><div class="best"><b>Cómo leerlo.</b> Es una herramienta para priorizar qué estudiar, no una recomendación de compra. Las empresas sin capitalización (varias clases de acciones o datos de acciones inconsistentes) no tienen valor ni puntaje. Los fundamentales son los últimos reportados y reexpresados; el universo son las empresas actuales del índice. La columna «Revisar» marca valores extremos que conviene comprobar antes de confiar en el puntaje.</div>`)}${
       panelSeccion(
         { titulo: `Calidad vs. valor (${B.con_puntaje} empresas con puntaje)`, nota: 'Arriba a la derecha: buen negocio y barato frente a su sector.' },
-        html`<plotly-chart .spec=${this.grafico} .alto=${520}></plotly-chart>`,
+        html`<grafico-svg .spec=${this.grafico} .alto=${520}></grafico-svg>`,
       )}${
       panelSeccion({ titulo: `Top ${p.top_general} global` }, tabla(B.top, 'screening-top.csv'))}${
       B.revisar.length

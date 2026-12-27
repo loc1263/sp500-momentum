@@ -1,12 +1,11 @@
-// Pruebas del Panel SP500 y PanelTable: contenido desde su JSON, orden, paginación, CSV, detalles por hash y datos de Plotly (simulado).
+// Pruebas del Panel SP500 y PanelTable: contenido desde su JSON, orden, paginación, CSV, detalles por hash y gráficos.
 //
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-03
 
 import '../components/PanelTable.js';
-import { PlotlyChart } from '../components/PlotlyChart.js';
 import { router } from '../lib/router.js';
-import { afterEach, beforeEach, clic as pulsar, describe, esperar, expect, fijarGlobal, fn, it, montar as crearElemento, poner, restaurarGlobales, simularJSON, spyOn, texto } from '../pruebas.js';
+import { afterEach, beforeEach, clic as pulsar, describe, esperar, expect, it, montar as crearElemento, poner, simularJSON, spyOn, texto } from '../pruebas.js';
 import './PanelCarteraView.js';
 import './PanelCarterasView.js';
 import './PanelEmpresasView.js';
@@ -15,8 +14,9 @@ import './PanelRiesgoView.js';
 import './PanelScreeningView.js';
 import './PanelView.js';
 
-const plotly = { react: fn(async () => {}), purge: fn() };
-PlotlyChart.cargarPlotly = async () => plotly;
+// Gráficos dibujados y nombres de las series del que contiene `nombre`.
+const dibujados = (w) => [...w.querySelectorAll('grafico-svg')].filter((g) => g.querySelector('.gr-svg'));
+const conSerie = (w, nombre) => dibujados(w).find((g) => g.querySelector('.gr-leyenda')?.textContent.includes(nombre));
 
 // Intercepta la descarga y devuelve el texto de cada archivo generado.
 async function descargar(boton) {
@@ -144,13 +144,11 @@ describe('PanelTable', () => {
 
 describe('vistas del Panel SP500', () => {
   beforeEach(() => {
-    document.body.replaceChildren();
-    // Sin IntersectionObserver los gráficos se dibujan aunque queden fuera de la pantalla.
-    fijarGlobal('IntersectionObserver', undefined);
-    plotly.react.mockClear();
-    plotly.purge.mockClear();
+    // Sin site.css el área de los gráficos no tendría alto y no se dibujarían.
+    const estilo = document.createElement('style');
+    estilo.textContent = '.gr { display: flex; flex-direction: column } .gr-zona { position: relative; flex: 1; min-height: 0 } .gr-svg { position: absolute }';
+    document.body.replaceChildren(estilo);
   });
-  afterEach(restaurarGlobales);
 
   it('el resumen muestra las tarjetas, los accesos y las mejores empresas', async () => {
     const w = await montar('panel');
@@ -167,8 +165,8 @@ describe('vistas del Panel SP500', () => {
     expect(w.textContent).toContain('Sin puntaje (2)');
     expect(w.textContent).toContain('CCC: sin capitalización');
     expect(w.textContent).toContain('DDD: sin valor');
-    expect(plotly.react).toHaveBeenCalledTimes(1);
-    expect(plotly.react.mock.calls[0][1][0].name).toBe('Tech');
+    expect(dibujados(w)).toHaveLength(1);
+    expect(dibujados(w)[0].spec.grupos[0].nombre).toBe('Tech');
   });
 
   it('el riesgo explica el método con la tasa y la referencia, y dibuja tres gráficos', async () => {
@@ -176,7 +174,7 @@ describe('vistas del Panel SP500', () => {
     expect(w.textContent).toContain('tasa libre de riesgo 4,25%');
     expect(w.textContent).toContain('S&P 500 (^GSPC)');
     expect(w.textContent).toContain('Movimientos diarios extremos (1 acciones)');
-    expect(plotly.react).toHaveBeenCalledTimes(3);
+    expect(dibujados(w)).toHaveLength(3);
   });
 
   it('las empresas se filtran por texto y por sector', async () => {
@@ -256,9 +254,9 @@ describe('vistas del Panel SP500', () => {
     expect(w.textContent).toContain('ROE > 100%');
     expect(w.textContent).toContain('Gestores que la tienen (13F · 1)');
     expect(w.textContent).toContain('Comparables · Software');
-    expect(plotly.react.mock.calls.length).toBeGreaterThanOrEqual(6);
-    const precio = plotly.react.mock.calls.find((c) => c[1][0].name === 'Cierre');
-    expect(precio[1][0].x).toEqual(['2026-12-02', '2026-12-03']);
+    expect(dibujados(w)).toHaveLength(6);
+    const { spec } = conSerie(w, 'Cierre');
+    expect(spec.x).toEqual(['2026-12-02', '2026-12-03']);
     expect(document.title).toBe('AAA · AAA Inc');
   });
 
@@ -282,28 +280,27 @@ describe('vistas del Panel SP500', () => {
     expect(w.textContent).toContain('Movimientos frente al 2026-06-30');
     const movs = filasDe(w, 1).map((f) => f[0]);
     expect(movs).toEqual(['AAA Inc', 'NEW Inc', 'OLD Inc']); // aumentada, nueva y la vendida
-    expect(plotly.react).toHaveBeenCalledTimes(3);
+    expect(dibujados(w)).toHaveLength(3);
   });
 
   it('al cambiar el hash, la ficha se conserva y actualiza tablas, gráficos y título', async () => {
     const w = await montar('panel-ficha', '#AAA');
-    const [primerGrafico] = todos(w, 'plotly-chart');
-    plotly.react.mockClear();
+    const [primerGrafico] = todos(w, 'grafico-svg');
     await router.push('/panel-ficha.html#BBB');
     await esperar();
     expect(w.querySelector('h3 strong').textContent).toBe('BBB');
     expect(w.textContent).toContain('Comparables · Hardware');
     expect(w.textContent).not.toContain('Gestores que la tienen');
     expect(filasDe(w).map((f) => f[0])).toEqual(['AAA']);
-    expect(todos(w, 'plotly-chart')[0]).toBe(primerGrafico);
-    const precio = plotly.react.mock.calls.find((c) => c[1][0].name === 'Cierre');
-    expect(precio[1][0].y).toEqual([20, 21]);
+    expect(todos(w, 'grafico-svg')[0]).toBe(primerGrafico);
+    const { spec } = conSerie(w, 'Cierre');
+    expect(spec.paneles[0].series[0].y).toEqual([20, 21]);
     expect(document.title).toBe('BBB · BBB Inc');
 
     // Un repintado sin datos nuevos no vuelve a dibujar los gráficos.
-    plotly.react.mockClear();
+    const { dibujo } = primerGrafico;
     w.requestUpdate();
     await esperar();
-    expect(plotly.react).not.toHaveBeenCalled();
+    expect(primerGrafico.dibujo).toBe(dibujo);
   });
 });

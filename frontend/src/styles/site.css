@@ -503,7 +503,7 @@ details.more p { margin: var(--space-1) 0 0; color: var(--muted); max-width: 90c
 .sx-leyenda button[aria-pressed="false"] { opacity: .4; text-decoration: line-through; }
 .sx-leyenda i { width: 18px; height: 3px; border-radius: 2px; display: inline-block; }
 
-/* Panel SP500: tarjetas de indicadores, secciones, gráficos de Plotly, tablas y accesos */
+/* Panel SP500: tarjetas de indicadores, secciones, gráficos, tablas y accesos */
 .pn-sec { margin: 0 0 var(--space-5); }
 .pn-sec h3 { margin: 0 0 var(--space-1); }
 .pn-nota-sec { margin: 0 0 var(--space-2); font-size: var(--fs-md); max-width: 100ch; }
@@ -514,6 +514,39 @@ details.more p { margin: var(--space-1) 0 0; color: var(--muted); max-width: 90c
 .pn-val { font-size: var(--fs-xl); font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .pn-nota { font-size: var(--fs-sm); color: var(--muted); min-height: 1.1em; }
 .pn-grafico { width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+/* Gráficos en SVG (GraficoSvg) */
+.gr { display: flex; flex-direction: column; padding: var(--space-2); }
+.gr-zona { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: pan-y; border-radius: var(--radius-sm); }
+.gr-svg { position: absolute; inset: 0; display: block; }
+.gr-svg text { fill: var(--muted); font-size: 12px; }
+.gr-svg .gr-titulo { font-weight: 600; }
+.gr-svg .gr-nombre { fill: var(--fg); }
+.gr-svg .gr-sobre { fill: #fff; }
+.gr-rejilla { stroke: var(--line); stroke-width: 1; opacity: .55; }
+.gr-base { stroke: var(--muted); stroke-width: 1; }
+.gr-guia { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.gr-linea { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.gr-punto { stroke: var(--card); stroke-width: 1; fill-opacity: .85; }
+.gr-sobrepuesto { pointer-events: none; }
+.gr-mira { stroke: var(--muted); stroke-width: 1; }
+.gr-caja { fill: none; stroke: var(--fg); stroke-width: 1.5; }
+.gr-nota { margin: 0 0 var(--space-1); font-size: var(--fs-xs); color: var(--muted); max-height: 5.6em; overflow: auto; }
+.gr-leyenda { display: flex; flex-wrap: wrap; gap: 2px 4px; margin-bottom: var(--space-1); font-size: var(--fs-sm); color: var(--fg); }
+.gr-leyenda button, .gr-leyenda span { display: inline-flex; align-items: center; gap: 6px; font: inherit; color: inherit; background: none; border: 1px solid transparent; border-radius: var(--radius); padding: 2px 8px; }
+.gr-leyenda button { cursor: pointer; }
+.gr-leyenda button:hover { border-color: var(--line); }
+.gr-leyenda button[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
+.gr-leyenda i, .gr-globo i { width: 12px; height: 4px; border-radius: 2px; display: inline-block; flex: none; }
+.gr-globo {
+  position: absolute; left: 0; top: 0; pointer-events: none; width: max-content; max-width: min(300px, 90%); padding: 6px 10px; background: var(--card); color: var(--fg);
+  border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 4px 12px rgb(0 0 0 / .25); font-size: var(--fs-sm); line-height: 1.45; font-variant-numeric: tabular-nums;
+}
+.gr-globo div { display: flex; align-items: center; gap: 6px; }
+.gr-globo span { color: var(--muted); }
+@media (max-width: 640px) {
+  .gr-svg text { font-size: 10px; }
+  .gr-leyenda { font-size: var(--fs-xs); }
+}
 .pn-accesos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: var(--space-3); }
 .pn-acceso { display: flex; flex-direction: column; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: var(--space-3) var(--space-4); color: inherit; }
 .pn-acceso:hover { border-color: var(--muted); text-decoration: none; }

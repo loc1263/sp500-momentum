@@ -3,19 +3,15 @@
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-04
 
-import { PlotlyChart } from '../components/PlotlyChart.js';
 import { shell } from '../controllers/pagina.js';
 import { router } from '../lib/router.js';
-import { afterEach, beforeEach, clic, describe, esperar, expect, fn, it, montar as montarVista, poner, simularJSON, spyOn, texto } from '../pruebas.js';
+import { afterEach, beforeEach, clic, describe, esperar, expect, it, montar as montarVista, poner, simularJSON, spyOn, texto } from '../pruebas.js';
 import './AboutView.js';
 import './EtfqView.js';
 import './EvaluadorView.js';
 import './IndexView.js';
 import './NotFoundView.js';
 import './QuantView.js';
-
-// Los gráficos del seguimiento no se comprueban aquí: se evita cargar la biblioteca real.
-PlotlyChart.cargarPlotly = async () => ({ react: async () => {}, purge: () => {} });
 
 const $ = (el, sel) => el.querySelector(sel);
 const $$ = (el, sel) => [...el.querySelectorAll(sel)];

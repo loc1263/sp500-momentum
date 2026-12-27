@@ -4,7 +4,7 @@
 
 import { html, keyed, nothing, repeat } from '../../vendor/lit.js';
 import '../components/DataTable.js';
-import '../components/PlotlyChart.js';
+import '../components/GraficoSvg.js';
 import { opciones, pageGate } from '../components/basicos.js';
 import { Pagina } from '../controllers/pagina.js';
 import { filasACSV } from '../lib/csv.js';
@@ -69,7 +69,7 @@ export class IndexView extends Elemento {
       d.Key,
     )}</select></label></p><p class="range overview"><strong>Desde</strong> ${d.Start} (${d.Days} días) · <strong>Próxima revisión</strong> ${d.Next} · <strong>Cartera</strong> <span class=${clase(d.ReturnClass)}>${d.Return}</span> · <strong>SPY</strong> <span class=${clase(d.SpyClass)}>${d.Spy}</span> · <strong>Diferencia</strong> <span class=${clase(d.DiffClass)}>${d.Diff}</span></p><p class="sub"><strong>Partió con:</strong> ${d.Initial}.<br><strong>Hoy tiene:</strong> ${d.Now || 'ninguna acción'}.</p>${
       d.Cash ? html`<p class="muted">Caja: ${d.Cash} (ranuras sin una acción candidata en la cartera de hoy).</p>` : nothing
-    }<plotly-chart .spec=${this.curva(d.Curve)} .alto=${320}></plotly-chart><h3>Posiciones abiertas para el día de hoy</h3><data-table .rows=${d.Open} .pageSize=${25} .tarjetas=${tarjetasAbiertas} .head=${html`<th>Ticker</th><th>Empresa</th><th>Sector</th><th>Entrada</th><th class="r">Días</th><th class="r">Precio entrada (US$)</th><th class="r">Precio actual (US$)</th><th class="r">Rendimiento</th><th class="r">Vs. media ${diaria.SmaDays}</th><th class="r">Peso</th>`}></data-table>${
+    }<grafico-svg .spec=${this.curva(d.Curve)} .alto=${320}></grafico-svg><h3>Posiciones abiertas para el día de hoy</h3><data-table .rows=${d.Open} .pageSize=${25} .tarjetas=${tarjetasAbiertas} .head=${html`<th>Ticker</th><th>Empresa</th><th>Sector</th><th>Entrada</th><th class="r">Días</th><th class="r">Precio entrada (US$)</th><th class="r">Precio actual (US$)</th><th class="r">Rendimiento</th><th class="r">Vs. media ${diaria.SmaDays}</th><th class="r">Peso</th>`}></data-table>${
       d.Closed?.length > 0
         ? html`<h3>Posiciones cerradas</h3><data-table .rows=${d.Closed} .pageSize=${25} .tarjetas=${tarjetasCerradas} .head=${headCerradas}></data-table>`
         : nothing

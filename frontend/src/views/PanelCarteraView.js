@@ -5,7 +5,7 @@
 
 import { html, nothing } from '../../vendor/lit.js';
 import '../components/PanelTable.js';
-import '../components/PlotlyChart.js';
+import '../components/GraficoSvg.js';
 import { migas, pageGate, panelCards, panelSeccion } from '../components/basicos.js';
 import { Detalle } from '../controllers/detalle.js';
 import { Pagina } from '../controllers/pagina.js';
@@ -16,7 +16,7 @@ import { claveHash, columnasPosiciones, pct, usd } from '../lib/panel.js';
 
 const MAX_FILAS = 60;
 
-const grafico = (spec, alto) => html`<plotly-chart .spec=${spec} .alto=${alto}></plotly-chart>`;
+const grafico = (spec, alto) => html`<grafico-svg .spec=${spec} .alto=${alto}></grafico-svg>`;
 const tabla = (filas, descargable = '') =>
   html`<panel-table .columnas=${columnasPosiciones} .filas=${filas} .descargable=${descargable}></panel-table>`;
 

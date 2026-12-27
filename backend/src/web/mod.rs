@@ -128,8 +128,8 @@ fn politica_csp(html: &str) -> Result<String> {
     Ok([
         "default-src 'self'",
         scripts.trim(),
-        "style-src 'self' 'unsafe-inline'", // Lit, los SVG y Plotly escriben estilos en línea
-        "img-src 'self' data: blob:",       // el icono es un data: y Plotly exporta imágenes con blob:
+        "style-src 'self' 'unsafe-inline'", // Lit y los SVG escriben estilos en línea
+        "img-src 'self' data:",             // el icono es un data:
         "font-src 'self' data:",
         "connect-src 'self'",
         "object-src 'none'",

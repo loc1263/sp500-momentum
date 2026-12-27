@@ -79,7 +79,7 @@ ruta y a `404.html` para que abrir o recargar una dirección responda 200, sin s
 
 `topwx web` (módulo `src/web`) compila `frontend/src` con esbuild, copia `public/`, inyecta la CSP y deja el resultado en `frontend/dist`; `--dir` cambia la carpeta de la app
 (`../frontend`). esbuild es un ejecutable suelto de versión fija: la primera vez se descarga a `frontend/.esbuild/` y se verifica su SHA-512; la variable `ESBUILD`
-permite usar otro. No hace falta instalar nada para el frontend: Lit, Plotly e Inter están en `frontend/vendor/` (ver [`frontend/vendor/README.md`](frontend/vendor/README.md)).
+permite usar otro. No hace falta instalar nada para el frontend: Lit e Inter están en `frontend/vendor/` (ver [`frontend/vendor/README.md`](frontend/vendor/README.md)).
 
 Para no generar cientos de archivos, el evaluador no tiene una página por empresa: es una página y
 El backend deja los datos ya formateados en archivos JSON chicos (`empresas/<TICKER>.json`) que el navegador pide solo cuando los necesita y que la vista `EmpresaView` pinta en el navegador. La
@@ -730,7 +730,7 @@ report, cleanup, pipeline...) está en [`backend/README.md`](backend/README.md).
 | Ruta | Responsabilidad |
 |---|---|
 | `index.html` | Plantilla de la página: metas, icono y script de tema |
-| `vendor/` | Lit, Plotly e Inter incluidos en el repositorio (versiones en `vendor/README.md`) |
+| `vendor/` | Lit e Inter incluidos en el repositorio (versiones en `vendor/README.md`) |
 | `src/main.js`, `app.js`, `rutas.js`, `pages.js` | Arranque, raíz, vista de cada ruta `.html` (carga diferida) y lista de páginas |
 | `src/components/AppShell.js`, `Buscador.js` | Cáscara común de todas las páginas y búsqueda global |
 | `src/views/*.js` | Una vista por página |
@@ -739,8 +739,9 @@ report, cleanup, pipeline...) está en [`backend/README.md`](backend/README.md).
 | `src/lib/base.js`, `elemento.js`, `estado.js`, `router.js`, `tema.js` | Base de los componentes (Lit sin shadow DOM: los estilos son globales), estado compartido, router sobre la History API y tema claro / oscuro |
 | `src/lib/desviacion.js` | Desviación estándar: baja el universo elegido, arma resumen, señales y ranking, y dibuja en SVG el canal de 10, 5, 3 y 1 año de cada instrumento |
 | `src/lib/sector.js` | Sectores (con `SectorView.js`): filas de cada gráfico, fechas y SVG de barras horizontales con marcas de hace 5 y 20 días y línea del SPY |
-| `src/lib/panel.js`, `panel-graficos.js` | Panel SP500: formatos es-AR, columnas de las tablas, orden, CSV y especificaciones de los gráficos de Plotly (con los colores del tema) |
-| `src/components/PlotlyChart.js`, `PanelTable.js` | Panel SP500: gráfico de Plotly (la biblioteca se baja solo al acercarse a un gráfico), tabla ordenable con descarga a CSV |
+| `src/lib/panel.js`, `panel-graficos.js` | Panel SP500: formatos es-AR, columnas de las tablas, orden, CSV y descripción de cada gráfico (formato de `grafico.js`, con los colores del tema) |
+| `src/lib/grafico.js`, `src/components/GraficoSvg.js` | Gráficos en SVG sin bibliotecas: escalas, ejes y formas (puntos, series, barras, calor); el componente los ajusta al ancho, apaga series desde la leyenda y muestra los datos con el puntero, el dedo o las flechas |
+| `src/components/PanelTable.js` | Panel SP500: tabla ordenable, con paginación opcional y descarga a CSV |
 | `src/views/Panel*View.js` | Panel SP500: Resumen, Screening, Riesgo, Empresas, Ficha (`panel-ficha.html#AAPL`), Carteras y Cartera de un gestor (`panel-cartera.html#slug`) |
 | `src/lib/csv.js` | CSV de una tabla de `data/<página>.json` (valor crudo de cada celda, con BOM); lo usa el botón «Descargar CSV» de cada cartera |
 | `src/lib/table.js` | Lógica pura de las tablas: filtros, búsqueda, orden y paginación. Las tablas grandes (Modelo por score, ETFs por gestora y Evaluador) bajan sus filas de `tablas/<nombre>.json` y pintan solo la página actual; las chicas (Momentum) llevan las filas en `data/<página>.json` |

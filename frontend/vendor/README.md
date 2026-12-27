@@ -1,14 +1,11 @@
 # Bibliotecas de terceros
 
-Código de terceros que el sitio incluye sin npm: Plotly e Inter son los archivos oficiales sin modificar, y Lit es el paquete oficial reunido en un archivo. Cada uno conserva su licencia (en la cabecera o en `LICENSE`).
+Código de terceros que el sitio incluye sin npm: los archivos de Inter son los oficiales, sin modificar, y Lit es el paquete oficial reunido en un archivo. Cada uno conserva su licencia (en la cabecera o en `LICENSE`).
 
 | Archivo | Versión | Licencia | Origen |
 |---|---|---|---|
 | `lit.js` | Lit 3.3.3 | BSD-3-Clause | Paquete `lit` de npm, reunido con esbuild (ver abajo) |
-| `plotly-cartesian.min.cjs` | Plotly 4.3.1 | MIT | `https://cdn.jsdelivr.net/npm/plotly.js-cartesian-dist-min@4.3.1/plotly-cartesian.min.js` |
 | `inter/` | Inter Variable 5.3.0 | OFL-1.1 | `https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5.3.0/` (`index.css` y `files/*-wght-normal.woff2`) |
-
-Plotly lleva extensión `.cjs` porque es CommonJS: con `.js` esbuild lo trataría como módulo y no cargaría.
 
 `lit.js` se genera en una carpeta temporal, fuera del repositorio, con el mismo ejecutable de esbuild del proyecto (sin Node ni npm). `entrada.js` contiene:
 
@@ -32,5 +29,5 @@ done
 
 Las versiones compatibles de los otros tres paquetes están en `dependencies` de `https://registry.npmjs.org/lit/<versión>`.
 
-Para actualizar los demás: bajar el archivo con la versión nueva en la dirección, reemplazarlo, corregir esta tabla, correr `topwx web --probar` y `topwx web --servir` (en `backend/`) y revisar el sitio.
+Para actualizar Inter: bajar los archivos con la versión nueva en la dirección, reemplazarlos, corregir esta tabla, correr `topwx web --probar` y `topwx web --servir` (en `backend/`) y revisar el sitio.
 La versión de esbuild y sus SHA-512 están en `backend/src/web/esbuild.rs`.

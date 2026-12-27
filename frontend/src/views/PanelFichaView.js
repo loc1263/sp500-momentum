@@ -5,7 +5,7 @@
 
 import { html, nothing } from '../../vendor/lit.js';
 import '../components/PanelTable.js';
-import '../components/PlotlyChart.js';
+import '../components/GraficoSvg.js';
 import { migas, pageGate, panelCards, panelSeccion } from '../components/basicos.js';
 import { Detalle } from '../controllers/detalle.js';
 import { Pagina } from '../controllers/pagina.js';
@@ -14,7 +14,7 @@ import { fijarMeta } from '../lib/meta.js';
 import { flujo, margenes, perfilSector, precioCaida, resultadosTrimestre, solidez } from '../lib/panel-graficos.js';
 import { AVISOS_ACCIONES, claveHash, columnasComparables, columnasGestoresEnEmpresa, mult, num, pct, puntos, usd } from '../lib/panel.js';
 
-const grafico = (spec, alto) => html`<plotly-chart .spec=${spec} .alto=${alto}></plotly-chart>`;
+const grafico = (spec, alto) => html`<grafico-svg .spec=${spec} .alto=${alto}></grafico-svg>`;
 const tabla = (columnas, filas) => html`<panel-table .columnas=${columnas} .filas=${filas}></panel-table>`;
 
 export class PanelFichaView extends Elemento {

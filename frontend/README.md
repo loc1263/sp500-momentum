@@ -30,7 +30,9 @@ cargo run --release -- web --probar
   `src/controllers`: datos de página, detalle según el hash, estado en la dirección y ancho de columnas; `src/lib`: router, tema y lógica
   (tablas, Visor, desviación, grafo en canvas, enlaces). Las pruebas van junto al código (`*.test.js`) y usan `src/pruebas.js`, que
   no se publica: registro, comparaciones, funciones simuladas y utilidades para montar componentes. Cada archivo corre en su propio documento, sin `site.css`.
-- `vendor/`: Lit, Plotly y la fuente Inter, incluidos en el repositorio; versiones y cómo actualizarlas en [`vendor/README.md`](vendor/README.md).
+- `src/lib/grafico.js` y `src/components/GraficoSvg.js`: gráficos en SVG propios (puntos, líneas, barras y mapa de calor). Cada uno se describe con un objeto; el formato está
+  documentado al comienzo de `grafico.js`. Los colores son variables de `site.css`, así cambian con el tema.
+- `vendor/`: Lit y la fuente Inter, incluidos en el repositorio; versiones y cómo actualizarlas en [`vendor/README.md`](vendor/README.md).
 - Los componentes extienden `Elemento` (`src/lib/elemento.js`): Lit sin shadow DOM y con `display: contents`, para que valgan los estilos globales.
 - `src/styles/site.css`: estilos y temas; las reglas para móvil (≤ 640 px) están en los bloques `@media`. El sitio debe verse bien en PC y smartphones.
 - Sin saltos de diseño: lo que carga tarde reserva su espacio (`scrollbar-gutter`, `.page` de alto mínimo con el pie al fondo, `thead.sin-datos` en las tablas,

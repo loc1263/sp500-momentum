@@ -1,19 +1,17 @@
-// Gráfico de la cartera de seguimiento del momentum contra el SPY, ambos en base 100 el día de inicio (datos y diseño para Plotly).
+// Gráfico de la cartera de seguimiento del momentum contra el SPY, ambos en base 100 el día de inicio.
 //
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-19
 
-const AZUL = '#1f6feb';
-const GRIS = '#888888';
+import { num } from './panel.js';
 
 export function curvaSeguimiento(curva) {
-  const mode = curva.Dates.length < 2 ? 'markers' : 'lines';
-  const serie = (name, y, color) => ({
-    type: 'scatter', mode, name, x: curva.Dates, y, line: { color, width: 2 }, marker: { color },
-    hovertemplate: `${name} %{y:.1f}<extra>%{x}</extra>`,
-  });
+  const serie = (nombre, y, color) => ({ nombre, color, y, forma: 'linea' });
   return {
-    data: [serie('Cartera', curva.Portfolio, AZUL), serie('SPY', curva.Spy, GRIS)],
-    layout: { xaxis: { type: 'date' }, yaxis: { title: { text: 'Valor (base 100 al inicio)' } }, hovermode: 'x unified' },
+    tipo: 'series',
+    aria: 'Cartera de seguimiento y SPY, en base 100 al inicio',
+    escala: 'tiempo',
+    x: curva.Dates,
+    paneles: [{ titulo: 'Valor (base 100 al inicio)', formato: (v) => num(v, 1), series: [serie('Cartera', curva.Portfolio, 'var(--s1)'), serie('SPY', curva.Spy, 'var(--muted)')] }],
   };
 }
