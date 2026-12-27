@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- Un archivo de prueba (el de la query) aislado en su documento. -->
+<!-- Autor: Luis Oyanader C + Claude -->
+<!-- Fecha: 2026-12-27 -->
+<html lang="es" data-theme="light">
+<head><meta charset="utf-8"><title>Prueba</title></head>
+<body>
+<script type="module">
+  let pruebas;
+  const archivo = location.search.slice(1);
+  history.replaceState(null, '', '/');
+  try {
+    await import(`/${archivo}`);
+    const { correr } = await import('/pruebas.js');
+    pruebas = await correr();
+  } catch (e) {
+    pruebas = [{ nombre: 'cargar el archivo', errores: [String(e?.stack ?? e)] }];
+  }
+  parent.postMessage(pruebas, '*');
+</script>
+</body>
+</html>

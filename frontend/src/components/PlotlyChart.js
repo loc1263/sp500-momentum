@@ -19,6 +19,8 @@ const colores = () => {
 };
 
 export class PlotlyChart extends Elemento {
+  static cargarPlotly = cargarPlotly;
+
   static properties = { spec: { attribute: false }, alto: { attribute: false } };
 
   constructor() {
@@ -73,7 +75,7 @@ export class PlotlyChart extends Elemento {
   async dibujar() {
     const el = this.div;
     if (!el || !this.isConnected) return;
-    this.plotly ??= await cargarPlotly();
+    this.plotly ??= await PlotlyChart.cargarPlotly();
     if (!this.isConnected) return;
     const layout = layoutFinal(this.spec.layout, el.clientWidth, colores());
     await this.plotly.react(el, this.spec.data, layout, { displaylogo: false, responsive: true });

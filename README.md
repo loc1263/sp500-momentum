@@ -29,7 +29,7 @@ La barra de pestañas tiene nueve grupos: **Momentum** (Momentum residual), **ET
 ## Requisitos
 
 - [Rust](https://www.rust-lang.org/tools/install) 1.88 o superior
-- Opcional: [Node.js](https://nodejs.org/) 22 o superior, solo para las pruebas de lógica del frontend (`cd frontend && node --test`)
+- Opcional: Chrome, Edge o Chromium, solo para las pruebas del frontend (`cargo run --release -- web --probar` en `backend/`)
 - Conexión a internet
 
 ## Cómo ejecutarlo

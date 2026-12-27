@@ -3,18 +3,24 @@
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-27
 
-import assert from 'node:assert/strict';
-import { describe, it, mock } from 'node:test';
+import { afterEach, describe, expect, fijarGlobal, fn, it, restaurarGlobales } from '../pruebas.js';
 import { fetchJSON } from './fetch-json.js';
 
+const responder = (f) => {
+  const pedir = fn(f);
+  fijarGlobal('fetch', pedir);
+  return pedir;
+};
 const respuesta = (datos) => async () => ({ ok: true, json: async () => datos });
+
+afterEach(restaurarGlobales);
 
 describe('fetchJSON', () => {
   it('pide la ruta bajo la base y recuerda la respuesta', async () => {
-    globalThis.fetch = mock.fn(respuesta({ a: 1 }));
-    assert.deepStrictEqual(await fetchJSON('data/ok.json'), { a: 1 });
-    assert.deepStrictEqual(await fetchJSON('data/ok.json'), { a: 1 });
-    assert.deepStrictEqual(fetch.mock.calls.map((c) => c.arguments), [['/data/ok.json']]);
+    const pedir = responder(respuesta({ a: 1 }));
+    expect(await fetchJSON('data/ok.json')).toEqual({ a: 1 });
+    expect(await fetchJSON('data/ok.json')).toEqual({ a: 1 });
+    expect(pedir.mock.calls).toEqual([['/data/ok.json']]);
   });
 
   it('da null si falla y lo vuelve a pedir en el siguiente intento', async () => {
@@ -25,10 +31,10 @@ describe('fetchJSON', () => {
       },
     };
     for (const [url, falla] of Object.entries(fallos)) {
-      globalThis.fetch = mock.fn(falla);
-      assert.equal(await fetchJSON(url), null);
-      globalThis.fetch = mock.fn(respuesta([1]));
-      assert.deepStrictEqual(await fetchJSON(url), [1]);
+      responder(falla);
+      expect(await fetchJSON(url)).toBeNull();
+      responder(respuesta([1]));
+      expect(await fetchJSON(url)).toEqual([1]);
     }
   });
 });

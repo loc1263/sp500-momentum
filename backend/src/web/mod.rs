@@ -5,11 +5,13 @@
 // Fecha: 2026-12-27
 
 mod esbuild;
+mod pruebas;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use anyhow::{bail, Context, Result};
+pub use pruebas::probar;
 use base64::Engine;
 use regex::Regex;
 use serde_json::Value;

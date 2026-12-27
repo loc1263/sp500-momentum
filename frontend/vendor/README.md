@@ -10,7 +10,7 @@ Código de terceros que el sitio incluye sin npm: Plotly e Inter son los archivo
 
 Plotly lleva extensión `.cjs` porque es CommonJS: con `.js` esbuild lo trataría como módulo y no cargaría.
 
-`lit.js` se genera en una carpeta temporal, fuera del repositorio (requiere Node; solo hace falta al cambiar de versión). `entrada.js` contiene:
+`lit.js` se genera en una carpeta temporal, fuera del repositorio, con el mismo ejecutable de esbuild del proyecto (sin Node ni npm). `entrada.js` contiene:
 
 ```js
 export { LitElement, html, nothing, svg } from 'lit';
@@ -20,10 +20,17 @@ export { repeat } from 'lit/directives/repeat.js';
 export { unsafeHTML } from 'lit/directives/unsafe-html.js';
 ```
 
+Con `entrada.js` en esa carpeta, en Git Bash o Linux:
+
 ```
-npm install lit@3.3.3 esbuild
-npx esbuild entrada.js --bundle --format=esm --legal-comments=inline --outfile=lit.js
+for p in lit@3.3.3 lit-html@3.3.3 lit-element@4.2.2 @lit/reactive-element@2.1.2; do
+  n=${p%@*}; v=${p##*@}; mkdir -p node_modules/$n
+  curl -sfL https://registry.npmjs.org/$n/-/${n##*/}-$v.tgz | tar xz --strip-components=1 -C node_modules/$n
+done
+<proyecto>/frontend/.esbuild/<versión>/esbuild entrada.js --bundle --format=esm --legal-comments=inline --outfile=lit.js
 ```
 
-Para actualizar los demás: bajar el archivo con la versión nueva en la dirección, reemplazarlo, corregir esta tabla, correr `topwx web --servir` (en `backend/`) y revisar el sitio.
+Las versiones compatibles de los otros tres paquetes están en `dependencies` de `https://registry.npmjs.org/lit/<versión>`.
+
+Para actualizar los demás: bajar el archivo con la versión nueva en la dirección, reemplazarlo, corregir esta tabla, correr `topwx web --probar` y `topwx web --servir` (en `backend/`) y revisar el sitio.
 La versión de esbuild y sus SHA-512 están en `backend/src/web/esbuild.rs`.

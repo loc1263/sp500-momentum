@@ -21,7 +21,8 @@ export function scrollBehavior(to, from, guardada) {
   return { top: 0 };
 }
 
-export function crearRouter({ base = '/' } = {}) {
+// recargar abre una dirección con una carga completa de la página.
+export function crearRouter({ base = '/', recargar = (url) => window.location.assign(url) } = {}) {
   const raiz = base.replace(/\/$/, '');
   const scrolls = new Map(); // posición en el historial → scroll
   let cargarVista = null; // (path) → Promise<tag del componente>
@@ -71,7 +72,7 @@ export function crearRouter({ base = '/' } = {}) {
         tag = await cargarVista(to.path);
       } catch (e) {
         // Tras publicar una versión nueva los archivos anteriores ya no existen: se abre la dirección con una carga completa.
-        if (n === pedido && !inicial) window.location.assign(raiz + to.fullPath);
+        if (n === pedido && !inicial) recargar(raiz + to.fullPath);
         else console.error(e);
         return;
       }

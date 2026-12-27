@@ -1,10 +1,13 @@
-// Tabla del Panel SP500: orden por columna, enlaces a las fichas y descarga a CSV de las filas que se ven.
+// Tabla del Panel SP500: orden por columna, paginación opcional, enlaces a las fichas y descarga a CSV de todas las filas filtradas.
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-27
 
 import { html, nothing } from '../../vendor/lit.js';
+import { ColumnasEstables } from '../controllers/columnas.js';
 import { Elemento, definir } from '../lib/elemento.js';
 import { aCSV, descargarCSV, ordenarFilas, textoCelda } from '../lib/panel.js';
+import { irA, paginar } from '../lib/table.js';
+import { pager } from './basicos.js';
 
 export class PanelTable extends Elemento {
   static properties = {
@@ -15,20 +18,26 @@ export class PanelTable extends Elemento {
     descargable: { attribute: false },
     // Vista de tarjetas en móvil: un código por columna ('t' título, 'p' principal, '' se ve al expandir).
     tarjetas: { attribute: false },
+    // Filas por página; 0 las muestra todas.
+    porPagina: { attribute: false },
     orden: { state: true },
+    pagina: { state: true },
     abierta: { state: true },
   };
 
   constructor() {
     super();
-    Object.assign(this, { columnas: [], filas: [], ordenable: true, descargable: '', tarjetas: [], orden: { i: -1, dir: 1 }, abierta: null });
+    Object.assign(this, { columnas: [], filas: [], ordenable: true, descargable: '', tarjetas: [], porPagina: 0, orden: { i: -1, dir: 1 }, pagina: 0, abierta: null });
+    new ColumnasEstables(this, () => (this.porPagina ? [this.querySelector('table')] : []));
   }
 
   willUpdate(cambios) {
     if (cambios.has('columnas') || cambios.has('filas') || cambios.has('orden')) {
       const { i, dir } = this.orden;
       this.visibles = i < 0 ? this.filas : ordenarFilas(this.filas, this.columnas[i], dir);
+      this.pagina = 0;
     }
+    if (this.porPagina && cambios.has('pagina')) this.abierta = null;
   }
 
   ordenarPor(i) {
@@ -60,13 +69,16 @@ export class PanelTable extends Elemento {
   }
 
   render() {
-    const { columnas, visibles } = this;
+    const { columnas, visibles, porPagina } = this;
+    const { page, rows } = porPagina ? paginar(visibles, this.pagina, porPagina) : { page: 0, rows: visibles };
     const descargar = () => descargarCSV(this.descargable, aCSV(columnas, visibles));
     return html`<div class="pn-tabla">${this.descargable
       ? html`<div class="pn-barra"><button type="button" class="btn" @click=${descargar}>Descargar CSV</button></div>`
-      : nothing}<div class=${this.tarjetas?.length ? 'wrap tarjetas' : 'wrap'}><table><thead><tr>${columnas.map((c, i) => this.encabezado(c, i))}</tr></thead><tbody>${visibles.map(
+      : nothing}<div class=${this.tarjetas?.length ? 'wrap tarjetas' : 'wrap'}><table><thead><tr>${columnas.map((c, i) => this.encabezado(c, i))}</tr></thead><tbody>${rows.map(
       (f, k) => html`<tr class=${this.abierta === k ? 'abierta' : ''} @click=${(e) => this.alternar(e, k)}>${columnas.map((c, i) => this.celda(c, f, i))}</tr>`,
-    )}${visibles.length ? nothing : html`<tr class="empty"><td colspan=${columnas.length} class="muted">Sin filas.</td></tr>`}</tbody></table></div></div>`;
+    )}${visibles.length ? nothing : html`<tr class="empty"><td colspan=${columnas.length} class="muted">Sin filas.</td></tr>`}</tbody></table></div>${porPagina
+      ? pager({ page, size: porPagina, total: visibles.length, alIr: (go) => (this.pagina = irA(go, page, visibles.length, porPagina)) })
+      : nothing}</div>`;
   }
 }
 definir('panel-table', PanelTable);

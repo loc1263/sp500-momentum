@@ -15,10 +15,10 @@ Opciones: `--dir ../frontend` (carpeta de la app), `--base <subruta>` (por defec
 esbuild es un ejecutable suelto de versión fija: la primera vez se descarga a `frontend/.esbuild/` y se verifica su SHA-512; con la variable
 `ESBUILD` se usa otro. No hay recarga automática: tras cambiar `src/`, repetir el comando.
 
-Las pruebas de lógica son opcionales y necesitan Node.js 22 o superior (no hay nada que instalar):
+Las pruebas (`src/**/*.test.js`) corren en Chrome, Edge o Chromium sin abrir ventana; no hace falta Node.js. Con la variable `CHROME` se usa otro ejecutable:
 
 ```
-cd frontend && node --test
+cargo run --release -- web --probar
 ```
 
 - Rutas: las mismas direcciones `.html` de siempre (`visor.html`, `empresa.html#AAPL`), así los enlaces que arma el backend
@@ -28,9 +28,9 @@ cd frontend && node --test
 - `topwx web --base <repo>` (o la variable `SITE_BASE`) publica bajo una subruta (GitHub Pages).
 - `src/views`: una vista por página; `src/components`: cáscara (`AppShell`), tablas (`DataTable`...) y piezas sin estado (`basicos.js`);
   `src/controllers`: datos de página, detalle según el hash, estado en la dirección y ancho de columnas; `src/lib`: router, tema y lógica
-  (tablas, Visor, desviación, grafo en canvas, enlaces). Los tests de lógica van junto (`*.test.js`, `node:test`); no hay pruebas de componentes ni de vistas.
+  (tablas, Visor, desviación, grafo en canvas, enlaces). Las pruebas van junto al código (`*.test.js`) y usan `src/pruebas.js`, que
+  no se publica: registro, comparaciones, funciones simuladas y utilidades para montar componentes. Cada archivo corre en su propio documento, sin `site.css`.
 - `vendor/`: Lit, Plotly y la fuente Inter, incluidos en el repositorio; versiones y cómo actualizarlas en [`vendor/README.md`](vendor/README.md).
-- `package.json` solo indica que los `.js` son módulos.
 - Los componentes extienden `Elemento` (`src/lib/elemento.js`): Lit sin shadow DOM y con `display: contents`, para que valgan los estilos globales.
 - `src/styles/site.css`: estilos y temas; las reglas para móvil (≤ 640 px) están en los bloques `@media`. El sitio debe verse bien en PC y smartphones.
 - Sin saltos de diseño: lo que carga tarde reserva su espacio (`scrollbar-gutter`, `.page` de alto mínimo con el pie al fondo, `thead.sin-datos` en las tablas,

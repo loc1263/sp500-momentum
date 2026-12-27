@@ -22,3 +22,6 @@ export const fetchJSON = (url) => {
   }
   return cache.get(url);
 };
+
+// Olvida lo descargado; lo usan las pruebas.
+export const olvidarJSON = () => cache.clear();

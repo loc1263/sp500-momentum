@@ -33,7 +33,7 @@ o sin compilar aparte: `cargo run --release -- pipeline`.
 | `topwx panel` | `[precios] [sec] [indicadores] [carteras] [analisis] [--simbolos A,B] [--limite N] [--anios N]` |
 | `topwx export` | |
 | `topwx site` | `[--out ../frontend] [--visor ...] [--report ...] [--evaluator ...] [--desviacion ...] [--sector ...] [--panel ...]` |
-| `topwx web` | `[--dir ../frontend] [--base <subruta>] [--servir] [--puerto 4173]` |
+| `topwx web` | `[--dir ../frontend] [--base <subruta>] [--servir] [--puerto 4173] [--probar]` |
 | `topwx grafo` | `[actualizar \| extraer <10k\|13f\|8k> [TICKER ...] \| calidad [fuente] \| unir] [--dir ../tools/grafo] [--salida ...]` |
 | `topwx prune` | |
 

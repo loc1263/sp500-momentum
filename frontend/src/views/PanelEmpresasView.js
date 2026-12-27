@@ -40,7 +40,7 @@ export class PanelEmpresasView extends Elemento {
       )}${
       panelSeccion({ titulo: 'Buscar' }, html`<div class="controls"><label class="grow">Símbolo o nombre <input type="search" placeholder="Símbolo o nombre…" autocomplete="off" .value=${live(this.q.value)} @input=${(e) => (this.q.value = e.target.value)}></label><label>Sector <select @change=${(e) => (this.sector.value = e.target.value)}>${
         opciones([['', 'Todos los sectores'], ...B.sectores.map((s) => [s, s])], this.sector.value)
-      }</select></label><span class="muted pn-cuenta">${this.filas.length} empresas</span></div><panel-table .columnas=${columnasEmpresas} .filas=${this.filas} .descargable=${'empresas.csv'}></panel-table>`)}</div>`;
+      }</select></label><span class="muted pn-cuenta">${this.filas.length} empresas</span></div><panel-table .columnas=${columnasEmpresas} .filas=${this.filas} .descargable=${'empresas.csv'} .porPagina=${25}></panel-table>`)}</div>`;
   }
 
   render() {

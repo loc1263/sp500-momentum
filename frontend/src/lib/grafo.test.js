@@ -3,8 +3,7 @@
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-01
 
-import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, expect, it } from '../pruebas.js';
 import { PALETA, calcularCuellos, infoSectores } from './grafo.js';
 
 const nodo = (id, s) => ({ id, s, tk: id });
@@ -16,23 +15,23 @@ const cfg = { dependientes: 3, sin_alternativa: 2, fraccion: 0.5 };
 describe('calcularCuellos', () => {
   it('marca al proveedor con muchos clientes sin alternativa del mismo sector', () => {
     const res = calcularCuellos([sum(A, C1), sum(A, C2), sum(A, C3)], cfg);
-    assert.deepStrictEqual(res.get(A), { dep: 3, sinAlt: 3 });
+    expect(res.get(A)).toEqual({ dep: 3, sinAlt: 3 });
   });
 
   it('un segundo proveedor del mismo sector quita la dependencia', () => {
     const res = calcularCuellos([sum(A, C1), sum(A, C2), sum(A, C3), sum(B, C1), sum(B, C2), sum(B, C3)], cfg);
-    assert.equal(res.size, 0);
+    expect(res.size).toBe(0);
   });
 
   it('solo cuentan los enlaces de suministro', () => {
-    assert.equal(calcularCuellos([{ t: 'compite', a: A, b: C1 }], cfg).size, 0);
+    expect(calcularCuellos([{ t: 'compite', a: A, b: C1 }], cfg).size).toBe(0);
   });
 });
 
 describe('infoSectores', () => {
   it('asigna un color de la paleta a cada sector en orden de aparición', () => {
     const { sectores, colorSector } = infoSectores({ nodos: [nodo('A', 'x'), nodo('B', 'y'), nodo('C', 'x')] });
-    assert.deepStrictEqual(sectores, ['x', 'y']);
-    assert.deepStrictEqual(colorSector, { x: PALETA[0], y: PALETA[1] });
+    expect(sectores).toEqual(['x', 'y']);
+    expect(colorSector).toEqual({ x: PALETA[0], y: PALETA[1] });
   });
 });

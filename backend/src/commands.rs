@@ -227,12 +227,18 @@ async fn run_web(args: &[String]) -> Result<()> {
         value("base", "Subruta donde se publica, p. ej. /repositorio (default: la variable SITE_BASE, o la raíz)"),
         flag("servir", "Después de armarlo lo sirve en este equipo, para verlo en el navegador (Ctrl+C para terminar)"),
         value("puerto", "Puerto de --servir (default 4173)"),
+        flag("probar", "Solo corre las pruebas del frontend en Chrome sin ventana (o en el navegador de la variable CHROME); no arma el sitio"),
     ];
     let Some(f) = parse("web", "Arma el sitio estático en frontend/dist: compila la app con esbuild y copia los datos que dejó topwx site", OPTS, args)? else { return Ok(()) };
     f.no_args()?;
     open(&f.config(), false)?;
     let or = |name: &str, default: String| Some(f.string(name)).filter(|s| !s.is_empty()).unwrap_or(default);
     let dir = or("dir", "../frontend".into());
+    if f.flag("probar") {
+        let n = web::probar(Path::new(&dir)).await?;
+        log::info!("Pruebas del frontend: {n} de {n} pasaron");
+        return Ok(());
+    }
     let base = web::normalizar_base(&or("base", std::env::var("SITE_BASE").unwrap_or_default()));
     if f.flag("servir") && base != "/" {
         bail!("--servir solo muestra el sitio en la raíz: quite --base o la variable SITE_BASE");

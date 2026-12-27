@@ -25,6 +25,8 @@ const ficha = (d) => html`<p><b>${d.nombre}</b> (${d.tk})${d.us ? '' : ' · no c
   : nothing}${d.evidencias.length ? html`<h3>Evidencia</h3>${d.evidencias.map(evidencia)}` : nothing}`;
 
 export class GrafoView extends Elemento {
+  static crearGrafo = crearGrafo;
+
   static properties = {
     datos: { attribute: false },
     estado: { state: true },
@@ -81,7 +83,7 @@ export class GrafoView extends Elemento {
     this.fuentes = d.fuentes.filter((f) => f.activa).map((f) => f.id);
     this.sectores = this.info.sectores;
     this.umbral = d.umbral;
-    this.grafo = crearGrafo(this.querySelector('#grafo-c'), d, {
+    this.grafo = GrafoView.crearGrafo(this.querySelector('#grafo-c'), d, {
       onDetalle: (x) => {
         this.detalle = x;
       },

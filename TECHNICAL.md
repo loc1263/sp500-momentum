@@ -66,7 +66,7 @@ topwx site                              # regenera esos datos desde los JSON de 
 topwx site --out ../frontend --report output/report.json --visor output/visor.json --evaluator output/evaluator.json
 topwx web                               # arma la SPA estática en frontend/dist
 topwx web --servir                      # además la sirve en http://localhost:4173 (--puerto para otro)
-cd ../frontend && node --test           # opcional: pruebas de lógica (Node.js 22 o superior)
+topwx web --probar                      # solo corre las pruebas del frontend, en Chrome sin ventana
 ```
 
 `topwx site` (módulo `src/site`) lee `output/report.json` (ETFs, modelo por score y About), `output/momentum.json` (momentum residual), `output/evaluator.json`
@@ -694,7 +694,7 @@ frontend/             # app Lit (esbuild) del sitio; public/data y el resto de p
 | `topwx pipeline` | Pipeline completo: momentum residual + ETFs + modelo por score + evaluador + visor + desviación estándar + sectores + panel SP500 + JSON + datos del sitio + limpieza |
 | `topwx prune` | Limpieza de lo viejo: caché vencida, precios fuera de la ventana y archivos de precios en desuso (el pipeline la corre al final) |
 | `topwx site` | Genera los datos del sitio en `frontend/` (app Lit) |
-| `topwx web` | Arma la SPA estática en `frontend/dist` con esbuild; con `--servir` la sirve en este equipo |
+| `topwx web` | Arma la SPA estática en `frontend/dist` con esbuild; con `--servir` la sirve en este equipo y con `--probar` solo corre sus pruebas |
 | `topwx grafo` | Grafo de empresas tecnológicas: descarga de la SEC (10-K, 13F y 8-K), validación de calidad por fuente y `frontend/public/grafo/grafo.json` (no forma parte del pipeline) |
 | `topwx export` | Escribe el JSON en `output/report.json` (lo hacen solos los comandos al terminar) |
 | `backend/data/`, `backend/log/` | Base SQLite y logs; se crean solos |
@@ -723,6 +723,7 @@ report, cleanup, pipeline...) está en [`backend/README.md`](backend/README.md).
 |---|---|
 | `mod.rs` | Compila `src/` con esbuild, copia `public/`, inyecta la CSP, deja una copia de `index.html` por página y `404.html` en `frontend/dist`, y lo sirve con `--servir` |
 | `esbuild.rs` | Obtiene el ejecutable de esbuild (variable `ESBUILD` o descarga a `frontend/.esbuild/` con verificación SHA-512) |
+| `pruebas.rs`, `pruebas.html`, `marco.html` | `--probar`: compila las pruebas, las sirve en un puerto local, abre Chrome sin ventana (variable `CHROME` para otro navegador) y recibe los resultados |
 
 **Sitio: presentación (`frontend/`, Lit + esbuild)**
 
@@ -730,7 +731,6 @@ report, cleanup, pipeline...) está en [`backend/README.md`](backend/README.md).
 |---|---|
 | `index.html` | Plantilla de la página: metas, icono y script de tema |
 | `vendor/` | Lit, Plotly e Inter incluidos en el repositorio (versiones en `vendor/README.md`) |
-| `package.json` | Solo indica que los `.js` son módulos |
 | `src/main.js`, `app.js`, `rutas.js`, `pages.js` | Arranque, raíz, vista de cada ruta `.html` (carga diferida) y lista de páginas |
 | `src/components/AppShell.js`, `Buscador.js` | Cáscara común de todas las páginas y búsqueda global |
 | `src/views/*.js` | Una vista por página |
@@ -750,7 +750,7 @@ report, cleanup, pipeline...) está en [`backend/README.md`](backend/README.md).
 | `src/lib/grafo.js` | Grafo de empresas tecnológicas (con `GrafoView.js`): dibuja `public/grafo/grafo.json` en un canvas (grafo, burbujas y burbujas 3D) con filtros y evidencia |
 | `src/lib/hint-pop.js`, `bunny.js`, `links.js` | Globo de ayuda táctil, conejito del pie y navegación SPA con los enlaces que arma el backend |
 | `src/styles/site.css` | Estilos, temas y reglas para móvil (≤ 640 px) |
-| `src/**/*.test.js` | Tests de la lógica (`node --test`, sin paquetes); no cubren componentes ni vistas, que necesitan un DOM |
+| `src/**/*.test.js`, `src/pruebas.js` | Pruebas de lógica, componentes y vistas, y el corredor propio que las ejecuta en el navegador (`topwx web --probar`); no se publican |
 
 **Estabilidad del diseño.** Para que nada salte mientras cargan los datos (layout shift): `html` reserva el espacio de la barra de scroll (`scrollbar-gutter: stable`); `.page` ocupa al menos el alto de la pantalla y el pie queda al fondo; la cáscara, el detalle de Desviación y el panel del Grafo reservan su alto antes de que lleguen los datos; el encabezado de una tabla permanece oculto (`thead.sin-datos`, mantiene su espacio) hasta que la tabla tiene datos; y la primera celda de una fila lleva siempre un borde derecho transparente que el hover solo colorea. Al agregar una vista que carga datos tarde, reservar su alto o su ancho de la misma forma.
 
@@ -765,7 +765,7 @@ sintéticos. Los indicadores técnicos, Ledoit-Wolf y Markowitz se comparan cont
 
 ```
 cd backend && cargo test
-cd frontend && node --test     # opcional: lógica del sitio (Node.js 22 o superior)
+cd backend && cargo run --release -- web --probar     # frontend, en Chrome, Edge o Chromium
 ```
 
 **Mantenimiento de los códigos de error.** El catálogo está en `backend/src/errs.rs`. Los IDs no se reutilizan ni se
@@ -780,7 +780,7 @@ push a `main`:
 1. Restaura la base SQLite desde el caché de Actions (`backend/data`), corre los tests y el pipeline.
 2. Hace commit de `backend/history/history.json` y `seguimiento.json` si cambiaron (el commit del bot no
    dispara otra ejecución).
-3. Corre las pruebas de lógica del sitio (`node --test` en `frontend/`), lo arma con `topwx web` (subruta `SITE_BASE` según el nombre del repositorio) y publica `frontend/dist` en GitHub Pages.
+3. Corre las pruebas del sitio (`topwx web --probar`, con el Chrome de la máquina de GitHub), lo arma con `topwx web` (subruta `SITE_BASE` según el nombre del repositorio) y publica `frontend/dist` en GitHub Pages.
 
 El paso del pipeline recibe el secreto `SEC_USER_AGENT` («Nombre correo@dominio.com», Settings > Secrets and variables > Actions; es el mismo que usa
 `grafo.yml`). El Panel SP500 es un paso opcional: si el secreto falta o la SEC o Yahoo fallan, ese paso avisa (`TOP-PAN-001` o `TOP-PAN-003`) y el

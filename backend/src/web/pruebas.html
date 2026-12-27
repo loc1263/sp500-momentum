@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- Página de topwx web --probar: corre cada archivo de prueba en su propio iframe y envía los resultados al programa. -->
+<!-- Autor: Luis Oyanader C + Claude -->
+<!-- Fecha: 2026-12-27 -->
+<html lang="es">
+<head><meta charset="utf-8"><title>Pruebas</title></head>
+<body style="margin:0">
+<script type="module">
+  const archivos = await (await fetch('/__archivos')).json();
+  const resultados = [];
+  for (const archivo of archivos) {
+    const marco = document.createElement('iframe');
+    marco.style.cssText = 'border:0;width:1280px;height:900px';
+    const pruebas = await new Promise((listo) => {
+      window.addEventListener('message', (e) => listo(e.data), { once: true });
+      marco.src = `/__marco?${archivo}`;
+      document.body.append(marco);
+    });
+    marco.remove();
+    resultados.push({ archivo, pruebas });
+  }
+  await fetch('/__resultado', { method: 'POST', body: JSON.stringify(resultados) });
+</script>
+</body>
+</html>
