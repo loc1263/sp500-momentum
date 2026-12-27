@@ -1,17 +1,18 @@
-// Arranque de la app Vue: router, estilos globales y los comportamientos que no dependen de una vista (enlaces del backend, globo de ayudas, conejito).
+// Arranque de la app: estilos, raíz, router y comportamientos globales (enlaces, globo de ayuda, conejito).
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-01
 
-import { createApp } from 'vue';
-import App from './App.vue';
+import '../vendor/inter/inter.css';
+import './styles/site.css';
+import './styles/evaluador-completo.css';
+import './app.js';
 import { instalarConejito } from './lib/bunny.js';
 import { instalarGlobo } from './lib/hint-pop.js';
 import { instalarEnlaces } from './lib/links.js';
-import { router } from './router.js';
-import '@fontsource-variable/inter';
-import './styles/site.css';
+import { router } from './lib/router.js';
+import { cargarVista } from './rutas.js';
 
-createApp(App).use(router).mount('#app');
+router.iniciar(cargarVista);
 instalarEnlaces(router);
 instalarGlobo();
 instalarConejito();

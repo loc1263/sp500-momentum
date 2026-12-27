@@ -1,5 +1,5 @@
 // Páginas del evaluador de empresas: el listado (filtros, orden y veredicto por categoría), la ficha de cada empresa
-// (empresas/<TICKER>.json, que empresa.html muestra con Vue: métricas, minigráficos y comparación con pares), la tabla completa y el
+// (empresas/<TICKER>.json, que muestra empresa.html: métricas, minigráficos y comparación con pares), la tabla completa y el
 // Excel del listado.
 //
 // Autor: Luis Oyanader C + Claude

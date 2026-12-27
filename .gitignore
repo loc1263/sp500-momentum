@@ -3,10 +3,9 @@ backend/data/
 backend/log/
 backend/output/
 
-# Frontend (Vue + Vite): dependencias, salida del build y datos que genera topwx site
-/frontend/node_modules/
+# Frontend (Lit + esbuild): ejecutable de esbuild, salida del build y datos que genera topwx site
+/frontend/.esbuild/
 /frontend/dist/
-/frontend/coverage/
 /frontend/public/data/
 /frontend/public/empresas/
 /frontend/public/evaluador.xlsx

@@ -8,9 +8,9 @@ use std::path::Path;
 use anyhow::{bail, Result};
 use topwx::cli::{self, flag, value, Flags, Opt, Parsed};
 use topwx::config::{self, Config};
-use topwx::{cleanup, console, desviacion, errs, etfq, evaluator, grafo, history, logx, momentum, panel, pipeline, quant, report, sector, site, visor, yahoo};
+use topwx::{cleanup, console, desviacion, errs, etfq, evaluator, grafo, history, logx, momentum, panel, pipeline, quant, report, sector, site, visor, web, yahoo};
 
-pub const NAMES: &[&str] = &["momentum", "etfq", "quant", "evaluator", "visor", "desviacion", "sector", "panel", "export", "site", "grafo", "prune", "pipeline"];
+pub const NAMES: &[&str] = &["momentum", "etfq", "quant", "evaluator", "visor", "desviacion", "sector", "panel", "export", "site", "web", "grafo", "prune", "pipeline"];
 
 pub async fn run(name: &str, args: &[String]) -> Result<()> {
     match name {
@@ -24,6 +24,7 @@ pub async fn run(name: &str, args: &[String]) -> Result<()> {
         "panel" => run_panel(args).await,
         "export" => run_export(args),
         "site" => run_site(args),
+        "web" => run_web(args).await,
         "grafo" => run_grafo(args).await,
         "pipeline" => run_pipeline(args),
         "prune" => run_prune(args),
@@ -198,9 +199,9 @@ fn run_site(args: &[String]) -> Result<()> {
         value("sector", "JSON de Sectores (default: [sector] output del config)"),
         value("momentum", "JSON del momentum residual (default: [momentum] output del config)"),
         value("panel", "Carpeta con los JSON del Panel SP500 (default: [panel] output_dir del config, subcarpeta web)"),
-        value("out", "App Vue (Vite) donde se escriben los datos (public/data y public) (default ../frontend)"),
+        value("out", "App del sitio donde se escriben los datos (public/data y public) (default ../frontend)"),
     ];
-    let Some(f) = parse("site", "Genera los datos del sitio (un JSON por página para la app Vue de frontend/) a partir de los JSON del backend", OPTS, args)? else { return Ok(()) };
+    let Some(f) = parse("site", "Genera los datos del sitio (un JSON por página para la app de frontend/) a partir de los JSON del backend", OPTS, args)? else { return Ok(()) };
     f.no_args()?;
     let cfg = open(&f.config(), false)?;
     let or = |name: &str, default: String| Some(f.string(name)).filter(|s| !s.is_empty()).unwrap_or(default);
@@ -216,7 +217,33 @@ fn run_site(args: &[String]) -> Result<()> {
     let out = or("out", "../frontend".into());
     let inputs = site::load_inputs(&paths)?;
     let dir = site::build(&inputs, Path::new(&out))?;
-    log::info!("Datos del sitio generados: {} (para armar el HTML: npm run build en {out})", dir.display());
+    log::info!("Datos del sitio generados: {} (para armar el sitio: topwx web --dir {out})", dir.display());
+    Ok(())
+}
+
+async fn run_web(args: &[String]) -> Result<()> {
+    const OPTS: &[Opt] = &[
+        value("dir", "Carpeta de la app del sitio (default ../frontend)"),
+        value("base", "Subruta donde se publica, p. ej. /repositorio (default: la variable SITE_BASE, o la raíz)"),
+        flag("servir", "Después de armarlo lo sirve en este equipo, para verlo en el navegador (Ctrl+C para terminar)"),
+        value("puerto", "Puerto de --servir (default 4173)"),
+    ];
+    let Some(f) = parse("web", "Arma el sitio estático en frontend/dist: compila la app con esbuild y copia los datos que dejó topwx site", OPTS, args)? else { return Ok(()) };
+    f.no_args()?;
+    open(&f.config(), false)?;
+    let or = |name: &str, default: String| Some(f.string(name)).filter(|s| !s.is_empty()).unwrap_or(default);
+    let dir = or("dir", "../frontend".into());
+    let base = web::normalizar_base(&or("base", std::env::var("SITE_BASE").unwrap_or_default()));
+    if f.flag("servir") && base != "/" {
+        bail!("--servir solo muestra el sitio en la raíz: quite --base o la variable SITE_BASE");
+    }
+    let paginas = web::armar(Path::new(&dir), &base).await?;
+    log::info!("Sitio armado: {dir}/dist ({paginas} páginas, base {base})");
+    if f.flag("servir") {
+        let puerto = f.get::<u16>("puerto")?.unwrap_or(4173);
+        log::info!("Sitio en http://localhost:{puerto}/ (Ctrl+C para terminar)");
+        web::servir(Path::new(&dir), puerto).await?;
+    }
     Ok(())
 }
 

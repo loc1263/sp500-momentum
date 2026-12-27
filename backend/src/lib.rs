@@ -34,6 +34,7 @@ pub mod report;
 pub mod stats;
 pub mod site;
 pub mod visor;
+pub mod web;
 pub mod xlsx;
 pub mod yahoo;
 

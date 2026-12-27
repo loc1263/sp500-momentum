@@ -1,4 +1,4 @@
-// Lógica pura de Sectores (sin Vue ni DOM): filas de cada gráfico, fechas y el SVG de barras horizontales. Los colores salen de las
+// Lógica pura de Sectores (sin DOM): filas de cada gráfico, fechas y el SVG de barras horizontales. Los colores salen de las
 // variables CSS del sitio, así que sigue el tema claro / oscuro.
 //
 // Autor: Luis Oyanader C + Claude

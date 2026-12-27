@@ -3,13 +3,15 @@
 //
 // Fecha: 2026-11-27
 
+import { BASE } from './base.js';
+
 const cache = new Map();
 
 export const fetchJSON = (url) => {
   if (!cache.has(url)) {
     cache.set(
       url,
-      fetch(import.meta.env.BASE_URL + url)
+      fetch(BASE + url)
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null)
         .then((d) => {

@@ -1,5 +1,5 @@
-// Datos del sitio estático: lee los JSON del backend y deja, para la app Vue (Vite) de frontend/, el JSON de cada página ya formateado
-// (tablas, gráficos SVG, números es-AR) y los archivos de datos que lee el navegador. Vue los baja y los pinta (una vista por página).
+// Datos del sitio estático: lee los JSON del backend y deja, para la app web de frontend/, el JSON de cada página ya formateado
+// (tablas, gráficos SVG, números es-AR) y los archivos de datos que lee el navegador. La app los baja y los pinta (una vista por página).
 // Si falta un JSON, esa página muestra qué comando correr en lugar de romper el resto del sitio.
 //
 // Autor: Luis Oyanader C + Claude
@@ -134,15 +134,15 @@ fn write_value(v: &Value, out: &mut String) {
 }
 
 pub(crate) struct Builder {
-    /// public/data de la app Vue: un JSON por página, que cada vista baja al abrirse.
+    /// public/data de la app: un JSON por página, que cada vista baja al abrirse.
     data: PathBuf,
-    /// public/ de la app Vue: archivos que carga el navegador (empresas/, evaluador.xlsx).
+    /// public/ de la app: archivos que carga el navegador (empresas/, evaluador.xlsx).
     public: PathBuf,
     meta: Meta,
     fallback: String,
 }
 
-/// Escribe los datos de todas las páginas en la app Vue de `site_dir` y devuelve la carpeta de los JSON de página.
+/// Escribe los datos de todas las páginas en la app de `site_dir` y devuelve la carpeta de los JSON de página.
 pub fn build(inp: &Inputs, site_dir: &Path) -> Result<PathBuf> {
     let b = Builder {
         data: site_dir.join("public").join("data"),
@@ -181,7 +181,7 @@ impl Builder {
         self.write(file, "missing", tab_id, Value::String(msg.into()))
     }
 
-    /// Arma los datos de `file` (el nombre de la página, relativo a la raíz del sitio) con la cáscara; `name` es la vista de Vue que
+    /// Arma los datos de `file` (el nombre de la página, relativo a la raíz del sitio) con la cáscara; `name` es la vista que
     /// pinta el contenido y `tab_id` elige la pestaña activa.
     pub(crate) fn write(&self, file: &str, name: &str, tab_id: &str, body: Value) -> Result<()> {
         let page = shell::shell(name, tab_id, &self.meta, &self.fallback, body);

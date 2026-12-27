@@ -2,7 +2,8 @@
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-03
 
-import { describe, expect, it } from 'vitest';
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { buscar, crearIndice } from './buscar.js';
 
 const indice = crearIndice({
@@ -17,22 +18,23 @@ const indice = crearIndice({
 
 describe('buscar', () => {
   it('sin consulta lista solo las secciones', () => {
-    expect(buscar(indice, '').map((e) => e.titulo)).toEqual(['Screening', 'Empresas']);
+    assert.deepStrictEqual(buscar(indice, '').map((e) => e.titulo), ['Screening', 'Empresas']);
   });
 
   it('el símbolo exacto va antes que los que solo empiezan igual', () => {
-    expect(buscar(indice, 'msft').map((e) => e.titulo)).toEqual(['MSFT', 'MSFTX']);
+    assert.deepStrictEqual(buscar(indice, 'msft').map((e) => e.titulo), ['MSFT', 'MSFTX']);
   });
 
   it('ignora mayúsculas y acentos y busca en el nombre', () => {
-    expect(buscar(indice, 'TECNOLOGIA')).toEqual([]);
-    expect(buscar(indice, 'micro').map((e) => e.titulo)).toEqual(['MSFT']);
-    expect(buscar(indice, 'berkshire')[0]).toMatchObject({ tipo: 'gestor', href: 'panel-cartera.html#warren-buffett' });
+    assert.deepStrictEqual(buscar(indice, 'TECNOLOGIA'), []);
+    assert.deepStrictEqual(buscar(indice, 'micro').map((e) => e.titulo), ['MSFT']);
+    const [{ tipo, href }] = buscar(indice, 'berkshire');
+    assert.deepStrictEqual({ tipo, href }, { tipo: 'gestor', href: 'panel-cartera.html#warren-buffett' });
   });
 
   it('agrupa por tipo: secciones, empresas y gestores', () => {
     const r = buscar(indice, 'e');
     const tipos = r.map((e) => e.tipo);
-    expect(tipos).toEqual([...tipos].sort((a, b) => ['seccion', 'empresa', 'gestor'].indexOf(a) - ['seccion', 'empresa', 'gestor'].indexOf(b)));
+    assert.deepStrictEqual(tipos, [...tipos].sort((a, b) => ['seccion', 'empresa', 'gestor'].indexOf(a) - ['seccion', 'empresa', 'gestor'].indexOf(b)));
   });
 });

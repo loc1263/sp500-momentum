@@ -1,6 +1,6 @@
 name: Actualizar datos y publicar
 
-# Corre el pipeline del backend, guarda el historial en git y publica en GitHub Pages el sitio estático que arma Vite (frontend/, Vue) con los
+# Corre el pipeline del backend, guarda el historial en git y publica en GitHub Pages el sitio estático que arma esbuild (frontend/, Lit) con los
 # datos que deja topwx site.
 # Requiere: Settings > Pages > Source = "GitHub Actions".
 # El Panel SP500 usa además el secret SEC_USER_AGENT (Settings > Secrets and variables > Actions), con el formato "Nombre correo@dominio": la SEC
@@ -21,7 +21,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 360
-    # Solo lectura: este job ejecuta código de terceros (npm ci, tests, build). El commit del historial lo hace el job «historial».
+    # Solo lectura: este job ejecuta código de terceros (dependencias de cargo, esbuild). El commit del historial lo hace el job «historial».
     permissions:
       contents: read
     outputs:
@@ -86,22 +86,17 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      # El pipeline dejó los datos en frontend/public (data/, empresas/...); Vite los copia al sitio y la SPA los baja.
-      # En Pages el sitio vive en /<repositorio>/, de ahí SITE_BASE.
-      - name: Sitio estático (Vue + Vite)
+      # El pipeline dejó los datos en frontend/public (data/, empresas/...); topwx web los copia al sitio y la SPA los baja.
+      # Las pruebas de lógica usan el Node que trae ubuntu-latest, sin paquetes. En Pages el sitio vive en /<repositorio>/, de ahí SITE_BASE.
+      - name: Pruebas del frontend
         working-directory: frontend
+        run: node --test
+
+      - name: Sitio estático (Lit + esbuild)
+        working-directory: backend
         env:
           SITE_BASE: /${{ github.event.repository.name }}
-        run: |
-          npm ci
-          npm test
-          npm run build
+        run: ./target/release/topwx web
 
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:

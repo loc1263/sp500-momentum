@@ -1,4 +1,4 @@
-// Lógica pura del Panel SP500 (sin Vue ni DOM): formatos de números, etiquetas, definición de las columnas de las tablas, exportación a CSV
+// Lógica pura del Panel SP500 (sin DOM): formatos de números, etiquetas, definición de las columnas de las tablas, exportación a CSV
 // y claves de las direcciones de detalle.
 //
 // Autor: Luis Oyanader C + Claude

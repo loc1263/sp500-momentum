@@ -104,7 +104,7 @@ pub fn build_steps(_cfg: &Config, o: &Options, me: &str) -> Vec<Step> {
     let all: Vec<&'static str> = steps.iter().map(|s| s.id).collect();
     steps.push(Step { id: "export", name: "Exportar JSON para el sitio".into(), cmd: cmd("export", vec![]), optional: false, after: all });
     let mut last = "export";
-    for (skip, id, name) in [(o.skip_site, "site", "Generar los datos del sitio (JSON para la app Vue)"), (o.skip_prune, "prune", "Limpieza de datos y reportes viejos")] {
+    for (skip, id, name) in [(o.skip_site, "site", "Generar los datos del sitio (JSON para la app web)"), (o.skip_prune, "prune", "Limpieza de datos y reportes viejos")] {
         if !skip {
             steps.push(Step { id, name: name.into(), cmd: cmd(id, vec![]), optional: false, after: vec![last] });
             last = id;

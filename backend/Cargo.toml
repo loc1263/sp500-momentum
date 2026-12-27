@@ -10,8 +10,10 @@ anyhow = "1"
 log = "0.4"
 owo-colors = "4"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
+base64 = "0.22"
 chrono-tz = "0.10"
 regex = "1"
+ring = "0.17"
 rohoo = { git = "https://github.com/loc1263/rohoo" }
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }

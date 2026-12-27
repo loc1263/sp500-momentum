@@ -1,5 +1,5 @@
 // Genera frontend/public/grafo/grafo.json: datos del grafo de relaciones entre empresas tecnológicas de EE. UU. (la página «Grafo» del
-// sitio, frontend/src/views/GrafoView.vue, los dibuja). Une las fuentes (SEC + memoria) y no necesita internet.
+// sitio, frontend/src/views/GrafoView.js, los dibuja). Une las fuentes (SEC + memoria) y no necesita internet.
 //
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-18

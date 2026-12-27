@@ -33,11 +33,15 @@ o sin compilar aparte: `cargo run --release -- pipeline`.
 | `topwx panel` | `[precios] [sec] [indicadores] [carteras] [analisis] [--simbolos A,B] [--limite N] [--anios N]` |
 | `topwx export` | |
 | `topwx site` | `[--out ../frontend] [--visor ...] [--report ...] [--evaluator ...] [--desviacion ...] [--sector ...] [--panel ...]` |
+| `topwx web` | `[--dir ../frontend] [--base <subruta>] [--servir] [--puerto 4173]` |
 | `topwx grafo` | `[actualizar \| extraer <10k\|13f\|8k> [TICKER ...] \| calidad [fuente] \| unir] [--dir ../tools/grafo] [--salida ...]` |
 | `topwx prune` | |
 
 Todos aceptan `--config otro.toml` y `--help`. `--tests` corre `cargo test` antes del pipeline. El grafo no forma parte del
 pipeline: lo actualiza `topwx grafo` (sin acción, descarga de la SEC, valida cada fuente y regenera `frontend/public/grafo/grafo.json`).
+
+El pipeline deja los datos del sitio; `topwx web` arma con ellos `frontend/dist` (la subruta sale de `--base` o de la variable `SITE_BASE`). La primera
+vez descarga esbuild a `frontend/.esbuild/`; la variable `ESBUILD` permite usar otro ejecutable.
 
 La base y los logs quedan en `backend/data/` y `backend/log/`; el binario compilado, en `backend/target/`. Lo que se versiona
 en git vive en `backend/history/`: el historial (`history.json`).
@@ -64,7 +68,8 @@ src/panel/        Panel SP500: precios, fundamentales de la SEC, indicadores, ca
 src/visor/        visor: rendimientos, riesgo y comparación contra SPY de acciones grandes y ETFs (propio, solo usa rohoo)
 src/grafo/        grafo de empresas tecnológicas: extractores de la SEC (10-K, 13F, 8-K), validación de calidad y unión de fuentes
 src/report.rs     el JSON de datos (ETFs y modelo por score)
-src/site/         datos del sitio (un JSON por página para la app Vue de ../frontend): Visor, Momentum, ETFs, Quant, Evaluador, Sectores, Panel SP500 y About
+src/site/         datos del sitio (un JSON por página para la app Lit de ../frontend): Visor, Momentum, ETFs, Quant, Evaluador, Sectores, Panel SP500 y About
+src/web/          arma el sitio estático en ../frontend/dist: compila con esbuild (versión fija, verificada por SHA-512), inyecta la CSP y lo sirve con --servir
 src/xlsx.rs       escritor mínimo de archivos .xlsx (colores y formatos de número); lo usa el sitio
 src/history.rs    historial de las carteras de momentum y de ETFs en JSON versionado (la base SQLite es solo caché)
 src/testutil.rs   datos sintéticos para las pruebas

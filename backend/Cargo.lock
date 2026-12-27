@@ -1901,6 +1901,7 @@ name = "topwx"
 version = "0.11.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "chrono",
  "chrono-tz",
  "csv",
@@ -1912,6 +1913,7 @@ dependencies = [
  "owo-colors",
  "regex",
  "reqwest",
+ "ring",
  "rohoo",
  "roxmltree",
  "rusqlite",

@@ -1,5 +1,5 @@
 // Cáscara común del sitio: pestañas agrupadas, botones Home / About / tema, título, subtítulo y pie de página. El backend arma los datos
-// de cada página y Vue los pinta.
+// de cada página y la app los pinta.
 //
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-18

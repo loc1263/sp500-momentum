@@ -58,37 +58,39 @@ Los comandos del backend se corren desde `backend/` (las rutas del config son re
 
 ### Generar y abrir el sitio
 
-El sitio tiene dos partes: el backend deja los datos de cada página y una SPA de Vue 3 con Vite (`frontend/`) los baja y los pinta en el navegador.
+El sitio tiene dos partes: el backend deja los datos de cada página y una SPA de Lit 3 compilada con esbuild (`frontend/`) los baja y los pinta en el navegador.
 
 ```
 topwx pipeline                          # datos + JSON + datos del sitio en ../frontend (public/data y public)
 topwx site                              # regenera esos datos desde los JSON de output/ (sin descargar nada)
 topwx site --out ../frontend --report output/report.json --visor output/visor.json --evaluator output/evaluator.json
-cd ../frontend
-npm install                             # solo la primera vez
-npm run dev                             # desarrollo en http://localhost:5173
-npm run build                           # SPA estática en frontend/dist (npm run preview para verla)
-npm test                                # tests de la lógica y los componentes (vitest + jsdom)
+topwx web                               # arma la SPA estática en frontend/dist
+topwx web --servir                      # además la sirve en http://localhost:4173 (--puerto para otro)
+cd ../frontend && node --test           # opcional: pruebas de lógica (Node.js 22 o superior)
 ```
 
 `topwx site` (módulo `src/site`) lee `output/report.json` (ETFs, modelo por score y About), `output/momentum.json` (momentum residual), `output/evaluator.json`
 (Evaluador) y `output/visor.json` (Visor), que dejan `topwx pipeline`, `topwx export`, `topwx evaluator` y `topwx visor`, y escribe en la app
-Vue un JSON por página en `frontend/public/data/` (tablas ya formateadas, gráficos SVG y números es-AR) y, en `frontend/public/`, `empresas/<TICKER>.json`
+un JSON por página en `frontend/public/data/` (tablas ya formateadas, gráficos SVG y números es-AR) y, en `frontend/public/`, `empresas/<TICKER>.json`
 y `evaluador.xlsx`. Si falta un JSON, esa página dice qué comando correr y el resto se genera igual. Primero hay que haber corrido
-el pipeline al menos una vez. Esos datos no se versionan. La SPA (`frontend/src/views`, `components`) baja el JSON de su página y la pinta; `npm run build` copia `index.html` a un `.html` por
+el pipeline al menos una vez. Esos datos no se versionan. La SPA (`frontend/src/views`, `components`) baja el JSON de su página y la pinta; `topwx web` copia `index.html` a un `.html` por
 ruta y a `404.html` para que abrir o recargar una dirección responda 200, sin servidor, y `frontend/dist` se puede publicar en cualquier hosting estático. En una subruta (GitHub Pages) se arma con
-`SITE_BASE=/<repositorio> npm run build`. Requiere Node.js 22.12 o superior.
+`topwx web --base <repositorio>` (por defecto, la variable `SITE_BASE`).
+
+`topwx web` (módulo `src/web`) compila `frontend/src` con esbuild, copia `public/`, inyecta la CSP y deja el resultado en `frontend/dist`; `--dir` cambia la carpeta de la app
+(`../frontend`). esbuild es un ejecutable suelto de versión fija: la primera vez se descarga a `frontend/.esbuild/` y se verifica su SHA-512; la variable `ESBUILD`
+permite usar otro. No hace falta instalar nada para el frontend: Lit, Plotly e Inter están en `frontend/vendor/` (ver [`frontend/vendor/README.md`](frontend/vendor/README.md)).
 
 Para no generar cientos de archivos, el evaluador no tiene una página por empresa: es una página y
-El backend deja los datos ya formateados en archivos JSON chicos (`empresas/<TICKER>.json`) que el navegador pide solo cuando los necesita y que la vista de Vue (`EmpresaView`) pinta en el navegador. La
+El backend deja los datos ya formateados en archivos JSON chicos (`empresas/<TICKER>.json`) que el navegador pide solo cuando los necesita y que la vista `EmpresaView` pinta en el navegador. La
 empresa se elige con el hash de la dirección (`empresa.html#AAPL`). Los scripts
-son módulos, así que el sitio no abre con `file://`: use `npm run preview` o un servidor estático. Sin JavaScript, ninguna página muestra contenido.
+son módulos, así que el sitio no abre con `file://`: use `topwx web --servir` o un servidor estático. Sin JavaScript, ninguna página muestra contenido.
 
 ### Pipeline completo
 
 ```
 cd backend
-topwx pipeline                           # todo: actualiza datos, momentum residual, JSON y datos del sitio (luego npm run build en frontend/)
+topwx pipeline                           # todo: actualiza datos, momentum residual, JSON y datos del sitio (luego topwx web)
 topwx pipeline --tests          # corre antes los tests
 topwx pipeline --no-cache       # vuelve a bajar los precios del modelo por score
 topwx pipeline --jobs N         # pasos a la vez (4 por defecto; 1 = uno tras otro)
@@ -307,7 +309,7 @@ topwx sector
 
 ### Panel SP500 (`topwx panel`)
 
-Migración del proyecto «Panel de datos del S&P 500» (que estaba en Rust, Python y Astro) a un backend en Rust y una app en Vue. Descarga los precios de las empresas del
+Migración del proyecto «Panel de datos del S&P 500» (que estaba en Rust, Python y Astro) a un backend en Rust y una app en Lit. Descarga los precios de las empresas del
 índice (Yahoo, vía `rohoo`) y sus estados financieros (SEC EDGAR), calcula indicadores, screening de calidad y valor, riesgo y retorno, y
 trae las carteras de gestores conocidos (formularios 13F). No usa SQLite: cada etapa deja archivos CSV en `[panel] output_dir`
 (`output/panel/`, ignorada por git) y el análisis deja los JSON del sitio en `output/panel/web/`.
@@ -676,7 +678,7 @@ backend/           # Rust: momentum residual, ranking de ETFs, modelo por score,
   src/                 # línea de comandos (main.rs, commands.rs) y la lógica, un módulo por responsabilidad (src/site genera los datos del sitio)
   testdata/            # valores de referencia calculados con herramientas externas
   output/             # JSON de datos que lee topwx site (report.json, evaluator.json, visor.json, sector.json); se crea solo
-frontend/             # app Vue (Vite) del sitio; public/data y el resto de public/ los genera topwx site (no se versionan)
+frontend/             # app Lit (esbuild) del sitio; public/data y el resto de public/ los genera topwx site (no se versionan)
 ```
 
 | Comando | Para qué sirve |
@@ -691,7 +693,8 @@ frontend/             # app Vue (Vite) del sitio; public/data y el resto de publ
 | `topwx sector` | Sectores: señal de rotación mensual y tendencia de los 11 ETF sectoriales SPDR; escribe `output/sector.json` |
 | `topwx pipeline` | Pipeline completo: momentum residual + ETFs + modelo por score + evaluador + visor + desviación estándar + sectores + panel SP500 + JSON + datos del sitio + limpieza |
 | `topwx prune` | Limpieza de lo viejo: caché vencida, precios fuera de la ventana y archivos de precios en desuso (el pipeline la corre al final) |
-| `topwx site` | Genera los datos del sitio en `frontend/` (app Vue; `npm run build` arma la SPA) |
+| `topwx site` | Genera los datos del sitio en `frontend/` (app Lit) |
+| `topwx web` | Arma la SPA estática en `frontend/dist` con esbuild; con `--servir` la sirve en este equipo |
 | `topwx grafo` | Grafo de empresas tecnológicas: descarga de la SEC (10-K, 13F y 8-K), validación de calidad por fuente y `frontend/public/grafo/grafo.json` (no forma parte del pipeline) |
 | `topwx export` | Escribe el JSON en `output/report.json` (lo hacen solos los comandos al terminar) |
 | `backend/data/`, `backend/log/` | Base SQLite y logs; se crean solos |
@@ -714,30 +717,40 @@ report, cleanup, pipeline...) está en [`backend/README.md`](backend/README.md).
 | `visor.rs` | Visor: la página lleva solo pestañas y encabezados; cada sección va a `public/visor/<sección>.json` con las celdas ya formateadas y los valores crudos para filtrar, ordenar y descargar CSV |
 | `fmt.rs` | Formato es-AR (porcentajes, dinero, miles) |
 
-**Sitio: presentación (`frontend/`, Vue + Vite)**
+**Sitio: armado (`backend/src/web/`)**
+
+| Archivo | Responsabilidad |
+|---|---|
+| `mod.rs` | Compila `src/` con esbuild, copia `public/`, inyecta la CSP, deja una copia de `index.html` por página y `404.html` en `frontend/dist`, y lo sirve con `--servir` |
+| `esbuild.rs` | Obtiene el ejecutable de esbuild (variable `ESBUILD` o descarga a `frontend/.esbuild/` con verificación SHA-512) |
+
+**Sitio: presentación (`frontend/`, Lit + esbuild)**
 
 | Ruta | Responsabilidad |
 |---|---|
-| `index.html`, `vite.config.js` | Entrada de Vite (metas, tema) y configuración: `SITE_BASE`, copias de `index.html` por página y `404.html`, y vitest |
-| `src/main.js`, `App.vue`, `router.js`, `pages.js` | Arranque, raíz, rutas `.html` y lista de páginas |
-| `src/components/AppShell.vue` | Cáscara común de todas las páginas |
-| `src/views/*.vue` | Una vista por página |
-| `src/components/` | Tablas (`DataTable`, `TableCell`, `SortHeader`, `Pager`, `Hint`) |
-| `src/composables/` | `usePage` (JSON de página), `useTheme`, `useEmpresa`, `useColumnasEstables` (el ancho de cada columna solo crece, así no se corren al paginar o filtrar) |
+| `index.html` | Plantilla de la página: metas, icono y script de tema |
+| `vendor/` | Lit, Plotly e Inter incluidos en el repositorio (versiones en `vendor/README.md`) |
+| `package.json` | Solo indica que los `.js` son módulos |
+| `src/main.js`, `app.js`, `rutas.js`, `pages.js` | Arranque, raíz, vista de cada ruta `.html` (carga diferida) y lista de páginas |
+| `src/components/AppShell.js`, `Buscador.js` | Cáscara común de todas las páginas y búsqueda global |
+| `src/views/*.js` | Una vista por página |
+| `src/components/` | Tablas (`DataTable`, `celdas`) y piezas sin estado como funciones de plantilla (`basicos.js`: estados de página, paginador, ayudas, migas y secciones) |
+| `src/controllers/` | Controladores de Lit: `Pagina` (JSON de página), `Detalle` (archivo según el hash), `ParamUrl` (estado en la dirección) y `ColumnasEstables` (el ancho de cada columna solo crece, así no se corren al paginar o filtrar) |
+| `src/lib/base.js`, `elemento.js`, `estado.js`, `router.js`, `tema.js` | Base de los componentes (Lit sin shadow DOM: los estilos son globales), estado compartido, router sobre la History API y tema claro / oscuro |
 | `src/lib/desviacion.js` | Desviación estándar: baja el universo elegido, arma resumen, señales y ranking, y dibuja en SVG el canal de 10, 5, 3 y 1 año de cada instrumento |
-| `src/lib/sector.js` | Sectores (con `SectorView.vue`): filas de cada gráfico, fechas y SVG de barras horizontales con marcas de hace 5 y 20 días y línea del SPY |
+| `src/lib/sector.js` | Sectores (con `SectorView.js`): filas de cada gráfico, fechas y SVG de barras horizontales con marcas de hace 5 y 20 días y línea del SPY |
 | `src/lib/panel.js`, `panel-graficos.js` | Panel SP500: formatos es-AR, columnas de las tablas, orden, CSV y especificaciones de los gráficos de Plotly (con los colores del tema) |
-| `src/components/PlotlyChart.vue`, `PanelTable.vue`, `PanelCards.vue`, `PanelSeccion.vue` | Panel SP500: gráfico de Plotly (la biblioteca se baja solo al acercarse a un gráfico), tabla ordenable con descarga a CSV, tarjetas de indicadores y secciones |
-| `src/views/Panel*View.vue` | Panel SP500: Resumen, Screening, Riesgo, Empresas, Ficha (`panel-ficha.html#AAPL`), Carteras y Cartera de un gestor (`panel-cartera.html#slug`) |
+| `src/components/PlotlyChart.js`, `PanelTable.js` | Panel SP500: gráfico de Plotly (la biblioteca se baja solo al acercarse a un gráfico), tabla ordenable con descarga a CSV |
+| `src/views/Panel*View.js` | Panel SP500: Resumen, Screening, Riesgo, Empresas, Ficha (`panel-ficha.html#AAPL`), Carteras y Cartera de un gestor (`panel-cartera.html#slug`) |
 | `src/lib/csv.js` | CSV de una tabla de `data/<página>.json` (valor crudo de cada celda, con BOM); lo usa el botón «Descargar CSV» de cada cartera |
 | `src/lib/table.js` | Lógica pura de las tablas: filtros, búsqueda, orden y paginación. Las tablas grandes (Modelo por score, ETFs por gestora y Evaluador) bajan sus filas de `tablas/<nombre>.json` y pintan solo la página actual; las chicas (Momentum) llevan las filas en `data/<página>.json` |
-| `src/lib/visor.js` | Visor (con `VisorView.vue`): baja `visor/<sección>.json` al abrir cada pestaña, filtra, ordena y pinta solo las 12 filas de la página actual |
+| `src/lib/visor.js` | Visor (con `VisorView.js`): baja `visor/<sección>.json` al abrir cada pestaña, filtra, ordena y pinta solo las 12 filas de la página actual |
 | `src/lib/empresa.js`, `fetch-json.js` | Clave de la ficha según el hash y descarga de JSON con caché (la ficha incluye los diagramas de flujos) |
 | `tools/grafo/` | Datos del grafo: `ciks.json` (CIK de cada empresa), `enlaces_10k/13f/8k.json` (candidatos de cada fuente), `metricas_base_*.json` (referencia de calidad) y las cachés de descargas (`cache_*`, ignoradas por git). El código está en `backend/src/grafo/` (`catalogo.rs`: empresas y enlaces curados; `cliente.rs`: cliente de la SEC con reintentos; `diez_k.rs`, `trece_f.rs`, `ocho_k.rs`: extractores; `calidad.rs`: validación; `union.rs`: escribe `frontend/public/grafo/grafo.json`) y se corre con `topwx grafo`; necesita `SEC_USER_AGENT` |
-| `src/lib/grafo.js` | Grafo de empresas tecnológicas (con `GrafoView.vue`): dibuja `public/grafo/grafo.json` en un canvas (grafo, burbujas y burbujas 3D) con filtros y evidencia |
+| `src/lib/grafo.js` | Grafo de empresas tecnológicas (con `GrafoView.js`): dibuja `public/grafo/grafo.json` en un canvas (grafo, burbujas y burbujas 3D) con filtros y evidencia |
 | `src/lib/hint-pop.js`, `bunny.js`, `links.js` | Globo de ayuda táctil, conejito del pie y navegación SPA con los enlaces que arma el backend |
 | `src/styles/site.css` | Estilos, temas y reglas para móvil (≤ 640 px) |
-| `src/**/*.test.js` | Tests de la lógica y los componentes (vitest + jsdom + @vue/test-utils) |
+| `src/**/*.test.js` | Tests de la lógica (`node --test`, sin paquetes); no cubren componentes ni vistas, que necesitan un DOM |
 
 **Estabilidad del diseño.** Para que nada salte mientras cargan los datos (layout shift): `html` reserva el espacio de la barra de scroll (`scrollbar-gutter: stable`); `.page` ocupa al menos el alto de la pantalla y el pie queda al fondo; la cáscara, el detalle de Desviación y el panel del Grafo reservan su alto antes de que lleguen los datos; el encabezado de una tabla permanece oculto (`thead.sin-datos`, mantiene su espacio) hasta que la tabla tiene datos; y la primera celda de una fila lleva siempre un borde derecho transparente que el hover solo colorea. Al agregar una vista que carga datos tarde, reservar su alto o su ancho de la misma forma.
 
@@ -745,14 +758,14 @@ El sitio está pensado para PC y smartphones: en móvil las pestañas se acomoda
 
 Los tests del backend están junto al código (`#[cfg(test)]` en cada módulo) y generan los datos con JSON de ejemplo.
 
-**Agregar algo nuevo.** Un comando: su nombre en `NAMES` y su `run_x` en `backend/src/commands.rs`. Una página del sitio: un módulo en `src/site/` que arma los datos, su paso en `build` (`mod.rs`) y, si lleva pestaña, una entrada en `TABS` (`shell.rs`); las tablas reutilizan `table.rs` y `static/table.js`.
+**Agregar algo nuevo.** Un comando: su nombre en `NAMES` y su `run_x` en `backend/src/commands.rs`. Una página del sitio: un módulo en `src/site/` que arma los datos, su paso en `build` (`mod.rs`) y, si lleva pestaña, una entrada en `TABS` (`shell.rs`); las tablas reutilizan `table.rs` y `frontend/src/lib/table.js`.
 
 **Tests.** Backend: un archivo de tests por paquete; no usan red (Yahoo se simula con un servidor local) y los datos son
 sintéticos. Los indicadores técnicos, Ledoit-Wolf y Markowitz se comparan contra valores de referencia calculados con herramientas externas.
 
 ```
 cd backend && cargo test
-cd frontend && npm test        # vitest + jsdom: chart.js y site.js
+cd frontend && node --test     # opcional: lógica del sitio (Node.js 22 o superior)
 ```
 
 **Mantenimiento de los códigos de error.** El catálogo está en `backend/src/errs.rs`. Los IDs no se reutilizan ni se
@@ -767,7 +780,7 @@ push a `main`:
 1. Restaura la base SQLite desde el caché de Actions (`backend/data`), corre los tests y el pipeline.
 2. Hace commit de `backend/history/history.json` y `seguimiento.json` si cambiaron (el commit del bot no
    dispara otra ejecución).
-3. Arma el sitio (Vue + Vite) (`npm ci && npm test && npm run build` en `frontend/`, con `SITE_BASE` según el nombre del repositorio) y publica `frontend/dist` en GitHub Pages.
+3. Corre las pruebas de lógica del sitio (`node --test` en `frontend/`), lo arma con `topwx web` (subruta `SITE_BASE` según el nombre del repositorio) y publica `frontend/dist` en GitHub Pages.
 
 El paso del pipeline recibe el secreto `SEC_USER_AGENT` («Nombre correo@dominio.com», Settings > Secrets and variables > Actions; es el mismo que usa
 `grafo.yml`). El Panel SP500 es un paso opcional: si el secreto falta o la SEC o Yahoo fallan, ese paso avisa (`TOP-PAN-001` o `TOP-PAN-003`) y el

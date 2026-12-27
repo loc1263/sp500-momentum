@@ -1,6 +1,6 @@
 // Punto de entrada de topwx: `topwx <comando> [opciones]`.
 //
-// Comandos: momentum, etfq, quant, evaluator, visor, desviacion, sector, panel, export, site, grafo, prune y pipeline.
+// Comandos: momentum, etfq, quant, evaluator, visor, desviacion, sector, panel, export, site, web, grafo, prune y pipeline.
 //
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-18

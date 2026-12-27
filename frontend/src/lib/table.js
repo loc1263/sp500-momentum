@@ -1,4 +1,4 @@
-// Lógica pura de las tablas genéricas (sin Vue ni DOM): normaliza las filas del backend a un modelo común, filtra, ordena y pagina.
+// Lógica pura de las tablas genéricas (sin DOM): normaliza las filas del backend a un modelo común, filtra, ordena y pagina.
 //
 // Dos orígenes de filas, que acá quedan en la misma forma:
 //   - inline (tablas chicas, en data/<página>.json): { Cells, Class, Href, Search, Attrs } con celdas { Text, Class, V, Title, Dot, Href,

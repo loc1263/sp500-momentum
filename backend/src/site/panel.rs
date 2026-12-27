@@ -1,4 +1,4 @@
-// Páginas del Panel SP500: lee los JSON que dejó topwx panel (empresas, mercado, fichas y carteras) y arma lo que pintan las vistas de Vue:
+// Páginas del Panel SP500: lee los JSON que dejó topwx panel (empresas, mercado, fichas y carteras) y arma lo que pintan las vistas del sitio:
 // el cuerpo de cada página (tablas ya recortadas, puntos de los gráficos y parámetros), la ficha de cada empresa con las medianas de su
 // sector, sus comparables y los gestores que la tienen, y la cartera de cada gestor.
 //

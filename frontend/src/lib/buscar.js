@@ -1,4 +1,4 @@
-// Búsqueda global: arma el índice (secciones, empresas, gestores) y ordena los resultados (sin Vue ni DOM).
+// Búsqueda global: arma el índice (secciones, empresas, gestores) y ordena los resultados (sin DOM).
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-03
 
