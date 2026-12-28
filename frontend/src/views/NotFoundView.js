@@ -15,7 +15,7 @@ export class NotFoundView extends Elemento {
   }
 
   render() {
-    return html`<div class="about"><h2>Página no encontrada</h2><p>La dirección no corresponde a ninguna página del sitio. ${enlace('/evaluador.html', 'Volver al inicio')}.</p></div>`;
+    return html`<div class="about"><h2>Página no encontrada</h2><p>La dirección no corresponde a ninguna página del sitio. ${enlace('/', 'Volver al inicio')}.</p></div>`;
   }
 }
 definir('vista-no-encontrada', NotFoundView);
