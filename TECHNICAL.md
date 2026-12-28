@@ -274,7 +274,7 @@ topwx desviacion
 ```
 
 - **Universos** (`src/desviacion/universo.rs`): S&P 500 (tabla vigente de Wikipedia: símbolo, nombre y sector GICS; capitalización con
-  `Quotes`), ETF (los mismos de «ETFs por gestora»: se leen del último reporte de `topwx etfq` en SQLite, con su categoría, así que el paso debe
+  `Quotes`), ETF (los de «ETFs por gestora», sin bonos, preferentes ni divisas; se leen del último reporte de `topwx etfq` en SQLite, con su categoría, así que el paso debe
   correr después de etfq; sin ese reporte el universo falla con `TOP-DES-001`) e IPSA (`ipsa_lista.csv`, tickers `.SN`, precios en CLP).
   La lista del IPSA se edita a mano y va incluida en el binario (`include_str!`); cambia cada enero. El ranking va por `z` y, en ETF, por `z_log`.
 - **Salida** (`[desviacion] output_dir`, `output/desviacion/`, ignorada por git): por universo, `<id>/index.json` (tabla) y
@@ -437,7 +437,7 @@ S&P 500 actual no incluye a las empresas que salieron del índice.
 
 Los ETFs de **iShares, Vanguard, SPDR (State Street), Invesco y
 Schwab** rankeados por momentum **y por calidad** (costo y tamaño), **sin backtest**. Es la primera fase del modelo
-multi-factor de [`docs/modelo-multifactor-etfs.md`](docs/modelo-multifactor-etfs.md): solo TER y AUM.
+multi-factor de [`docs/modelo-multifactor-etfs.md`](docs/modelo-multifactor-etfs.md): solo TER y AUM. Va sin bonos, preferentes ni divisas.
 
 ```
 topwx etfq                # corre todo y guarda el resultado (la web lo muestra en «ETFs por gestora»)
@@ -450,12 +450,17 @@ screener de Yahoo filtra por gestora (`fundFamily`) y trae en la misma consulta 
 (`netExpenseRatio`, en % anual) y el AUM (`netAssets`, en US$). La categoría (Morningstar, p. ej. «Large Blend») sale de `Info` y
 se guarda en SQLite (`[etfq] category_ttl_days`). Los nombres de las gestoras son los de Yahoo (`[etfq] families`).
 
+**Categorías excluidas.** Los ETF cuya categoría es de bonos, gobierno, municipales, préstamos bancarios, «Target Maturity»,
+«Preferred Stock», «Single Currency» o «Trading--Miscellaneous» (índice del dólar) se descartan antes de bajar precios: no se
+rankean, no influyen en las posiciones ni se cuentan como listados. Los convertibles, los fondos mixtos, las materias primas y los
+ETF sin categoría en Yahoo se mantienen.
+
 **Score.**
 1. **Momentum:** retorno ajustado por riesgo. Para cada plazo de `[etfq] horizons_months` (3, 6 y 12 meses por defecto):
    `(retorno del plazo - retorno de la referencia libre de riesgo) / (volatilidad anual x raíz(meses/12))`; el score es el
    promedio de esos cocientes. La referencia es `[etfq] risk_free_ticker` (VUSB, bonos ultracortos): sin restarla, un ETF casi sin
-   riesgo ganaría siempre. Los ETFs de tipo efectivo (volatilidad anual menor a `[etfq] min_vol`) no rankean. Se calcula para
-   todos los ETFs de las cinco gestoras.
+   riesgo ganaría siempre. Aunque es de bonos, sus precios se bajan y se restan; solo no aparece en el ranking. Los ETFs de tipo efectivo (volatilidad anual menor a `[etfq] min_vol`) no rankean. Se calcula para
+   todos los ETFs de las cinco gestoras, sin bonos, preferentes ni divisas.
 2. **Filtro de elegibilidad:** un ETF con TER mayor que `[etfq] max_ter` o AUM menor que `min_aum_millions` queda fuera del ranking
    final (se ve en la web con su motivo). Un dato que falta no excluye.
 3. **Posiciones (0-100):** el momentum se compara con todos los ETFs elegibles; el TER (menos es mejor) y el AUM (más es mejor), con los

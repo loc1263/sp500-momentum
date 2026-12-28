@@ -89,7 +89,7 @@ async fn run_momentum(args: &[String]) -> Result<()> {
 
 async fn run_etfq(args: &[String]) -> Result<()> {
     const OPTS: &[Opt] = &[value("top-n", "Cuántos ETFs mostrar en la consola (default: [etfq] top_n del config)")];
-    let Some(f) = parse("etfq", "ETFs de iShares, Vanguard, SPDR, Invesco y Schwab: momentum y calidad (TER y AUM)", OPTS, args)? else { return Ok(()) };
+    let Some(f) = parse("etfq", "ETFs de iShares, Vanguard, SPDR, Invesco y Schwab, sin bonos, preferentes ni divisas: momentum y calidad (TER y AUM)", OPTS, args)? else { return Ok(()) };
     f.no_args()?;
     let cfg = start(&f.config())?;
     let y = new_yahoo(&cfg).await?;

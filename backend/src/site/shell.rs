@@ -34,7 +34,7 @@ const TABS: [Tab; 12] = [
         label: "ETFs por gestora",
         title: "ETFs por gestora",
         file: "etfq.html",
-        sub: "Los ETFs de iShares, Vanguard, SPDR, Invesco y Schwab: momentum ajustado por riesgo y calidad (costo y tamaño) dentro de cada categoría.",
+        sub: "Los ETFs de iShares, Vanguard, SPDR, Invesco y Schwab, sin bonos, preferentes ni divisas: momentum ajustado por riesgo y calidad (costo y tamaño) dentro de cada categoría.",
     },
     Tab {
         id: "quant",

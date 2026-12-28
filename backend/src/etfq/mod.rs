@@ -1,4 +1,4 @@
-// Sección de ETFs por gestora: los ETFs de iShares, Vanguard, SPDR (State Street), Invesco y Schwab con su calidad (costos y liquidez).
+// Sección de ETFs por gestora: los ETFs de iShares, Vanguard, SPDR (State Street), Invesco y Schwab, sin bonos, preferentes ni divisas, con su calidad (costos y liquidez).
 //
 // Reutiliza el score de momentum de `etf` (plazos, referencia libre de riesgo y volatilidad mínima de `[etfq]`). Todo sale de Yahoo
 // Finance: la lista de cada gestora, el TER y el AUM vienen del screener (filtrado por fundFamily) y la categoría de Info.
@@ -27,6 +27,43 @@ use crate::pricecache::Cache;
 use crate::{dateutil, db, errs, etf, logx, repo};
 
 pub const NO_CATEGORY: &str = "Sin categoría";
+
+/// Categorías de Yahoo que no se siguen: renta fija, preferentes y divisas. «Target Maturity» son los bonos con vencimiento
+/// (iBonds, BulletShares), no los fondos «Target-Date»; «Trading--Miscellaneous» son los del índice del dólar. La igualdad exacta
+/// deja dentro las acciones con cobertura de moneda.
+pub fn categoria_excluida(categoria: &str) -> bool {
+    ["Bond", "Government", "Muni"].iter().any(|p| categoria.contains(p)) || matches!(categoria, "Bank Loan" | "Target Maturity" | "Preferred Stock" | "Single Currency" | "Trading--Miscellaneous")
+}
+
+/// Quita los ETF de categorías excluidas de `funds` y de los conteos por gestora; devuelve sus tickers.
+fn drop_excluded(funds: &mut Vec<Fund>, listed: &mut HashMap<String, usize>, categories: &HashMap<String, String>) -> HashSet<String> {
+    let mut omitted = HashSet::new();
+    funds.retain(|f| {
+        let out = categories.get(&f.ticker).is_some_and(|c| categoria_excluida(c));
+        if out {
+            if let Some(n) = listed.get_mut(&f.issuer) {
+                *n -= 1;
+            }
+            omitted.insert(f.ticker.clone());
+        }
+        !out
+    });
+    omitted
+}
+
+/// Puntúa y, si `hide_risk_free`, saca la referencia del resultado: se resta al retorno de los demás pero no compite con ellos.
+fn score_funds(prices: &Prices, horizons: &[i64], trading_days_per_month: i64, risk_free: &str, min_vol: f64, hide_risk_free: bool) -> (etf::Scores, HashMap<String, String>) {
+    let (mut scores, mut excluded) = etf::score_etfs(prices, horizons, trading_days_per_month, risk_free, min_vol);
+    if hide_risk_free {
+        excluded.remove(risk_free);
+        scores.cash_like.retain(|t| t != risk_free);
+        scores.rows.retain(|r| r.ticker != risk_free);
+        for (i, r) in scores.rows.iter_mut().enumerate() {
+            r.rank = i + 1;
+        }
+    }
+    (scores, excluded)
+}
 
 #[derive(Debug, Clone)]
 pub struct Fund {
@@ -121,14 +158,25 @@ pub async fn run(cfg: &Config, y: Client, opt: Options) -> Result<()> {
     let mut horizons = q.horizons_months.clone();
     horizons.sort();
 
-    let (funds, listed) = load_funds(&y, &q.families).await;
+    let (mut funds, mut listed) = load_funds(&y, &q.families).await;
     if funds.is_empty() {
         return Err(errs::GES_EMPTY.error("Ninguna gestora devolvió ETFs."));
     }
     log::info!("ETFs por gestora: {} ETFs | plazos {horizons:?} meses", funds.len());
 
+    let mut d = db::open(Path::new(&cfg.data.db_path))?;
+    let all: Vec<String> = funds.iter().map(|f| f.ticker.clone()).collect();
+    let categories = resolve_categories(&mut d, &y, &all, q.category_ttl_days, cfg.data.shares_workers as usize).await?;
+    let omitted = drop_excluded(&mut funds, &mut listed, &categories);
+    log::info!("ETFs por gestora: {} ETFs de bonos, preferentes o divisas omitidos, quedan {}", omitted.len(), funds.len());
+
+    let risk_free = q.risk_free_ticker.to_uppercase();
+    let hidden_risk_free = omitted.contains(&risk_free);
     let end_day = dateutil::today();
-    let tickers: Vec<String> = funds.iter().map(|f| f.ticker.clone()).collect();
+    let mut tickers: Vec<String> = funds.iter().map(|f| f.ticker.clone()).collect();
+    if hidden_risk_free {
+        tickers.push(risk_free.clone());
+    }
     let days = horizons[horizons.len() - 1] * 31 + 60;
     let dl = Downloader { y: y.clone(), workers: cfg.data.shares_workers as usize };
     let prices = recent_prices(cfg, &y, &dl, &tickers, end_day, days).await?;
@@ -138,8 +186,7 @@ pub async fn run(cfg: &Config, y: Client, opt: Options) -> Result<()> {
         return Err(errs::GES_EMPTY.error("Yahoo no devolvió precios."));
     }
 
-    let risk_free = q.risk_free_ticker.to_uppercase();
-    let (scores, excluded) = etf::score_etfs(&prices, &horizons, q.trading_days_per_month, &risk_free, q.min_vol);
+    let (scores, excluded) = score_funds(&prices, &horizons, q.trading_days_per_month, &risk_free, q.min_vol, hidden_risk_free);
     if scores.rows.is_empty() {
         return Err(errs::GES_EMPTY.error("Ningún ETF tiene historia suficiente para el plazo más largo."));
     }
@@ -152,10 +199,6 @@ pub async fn run(cfg: &Config, y: Client, opt: Options) -> Result<()> {
         excluded.len(),
         scores.cash_like.len()
     );
-
-    let mut d = db::open(Path::new(&cfg.data.db_path))?;
-    let ranked: Vec<String> = scores.rows.iter().map(|r| r.ticker.clone()).collect();
-    let categories = resolve_categories(&mut d, &y, &ranked, q.category_ttl_days, cfg.data.shares_workers as usize).await?;
 
     let payload = assemble(
         &funds,
@@ -312,6 +355,45 @@ mod tests {
         let g = fund_of(&quote("X", serde_json::json!({"netExpenseRatio": -1, "netAssets": 0})), "SPDR").unwrap();
         assert_eq!((g.ter, g.aum), (None, None));
         assert!(fund_of(&quote("  ", serde_json::json!({})), "SPDR").is_none());
+    }
+
+    #[test]
+    fn bonds_preferred_and_currencies_are_told_apart_by_category() {
+        let fuera = ["Corporate Bond", "Securitized Bond - Focused", "Long Government", "Muni National Long", "High Yield Muni", "Muni Target Maturity", "Target Maturity", "Bank Loan", "Preferred Stock", "Single Currency", "Trading--Miscellaneous"];
+        let dentro = ["Large Blend", "Communications", "Target-Date 2030", "Japan Stock", "Commodities Focused", "Convertibles", "Global Moderate Allocation", NO_CATEGORY, ""];
+        assert!(fuera.iter().all(|c| categoria_excluida(c)));
+        assert!(!dentro.iter().any(|c| categoria_excluida(c)));
+    }
+
+    #[test]
+    fn excluded_categories_leave_the_list_and_the_issuer_counts() {
+        let fund = |t: &str, issuer: &str| Fund { ticker: t.into(), name: t.into(), issuer: issuer.into(), ter: None, aum: None };
+        let mut funds = vec![fund("SPY", "SPDR"), fund("BND", "Vanguard"), fund("NEW", "Vanguard")];
+        let mut listed = HashMap::from([("SPDR".to_string(), 1), ("Vanguard".to_string(), 2)]);
+        let categories = HashMap::from([("SPY".to_string(), "Large Blend".to_string()), ("BND".to_string(), "Intermediate Core Bond".to_string())]);
+        let omitted = drop_excluded(&mut funds, &mut listed, &categories);
+        assert_eq!(omitted, HashSet::from(["BND".to_string()]));
+        assert_eq!(funds.iter().map(|f| f.ticker.as_str()).collect::<Vec<_>>(), ["SPY", "NEW"]);
+        assert_eq!((listed["SPDR"], listed["Vanguard"]), (1, 1));
+    }
+
+    #[test]
+    fn hidden_risk_free_is_still_subtracted() {
+        let n = 80;
+        let mut p = Prices::new(crate::testutil::bdays_n(dateutil::must_parse("2024-01-02"), n), vec!["UP".into(), "RF".into(), "DOWN".into()]);
+        for i in 0..n {
+            let wiggle = if i % 2 == 0 { 1.004 } else { 0.996 };
+            for (j, drift) in [1.002f64, 1.0005, 0.999].iter().enumerate() {
+                p.set(i, j, 100.0 * drift.powi(i as i32) * wiggle);
+            }
+        }
+        let (all, _) = etf::score_etfs(&p, &[3], 21, "RF", 0.01);
+        let (hidden, _) = score_funds(&p, &[3], 21, "RF", 0.01, true);
+        assert_eq!(hidden.risk_free, "RF");
+        assert_eq!(hidden.rows.iter().map(|r| (r.ticker.as_str(), r.rank)).collect::<Vec<_>>(), [("UP", 1), ("DOWN", 2)]);
+        assert!(hidden.rows.iter().all(|h| all.rows.iter().any(|a| a.ticker == h.ticker && a.score == h.score)));
+        // Con volatilidad bajo el mínimo tampoco se cuenta entre los de tipo efectivo.
+        assert!(score_funds(&p, &[3], 21, "RF", 10.0, true).0.cash_like.iter().all(|t| t != "RF"));
     }
 
     #[test]

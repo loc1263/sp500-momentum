@@ -26,7 +26,7 @@ fn about_page() -> Value {
     json!({
         "Sections": items(&[
             ("Momentum residual", "La cartera de momentum de hoy: las acciones del S&P 500 con más retorno entre 12 y 2 meses atrás una vez descontados el mercado, el tamaño y el valor, ponderadas por el inverso de su volatilidad, con qué entra y sale respecto del mes anterior y el seguimiento de las carteras pasadas."),
-            ("ETFs por gestora", "Los ETFs de iShares, Vanguard, SPDR, Invesco y Schwab: momentum ajustado por riesgo y calidad (costo y tamaño) dentro de cada categoría. Es una foto de hoy."),
+            ("ETFs por gestora", "Los ETFs de iShares, Vanguard, SPDR, Invesco y Schwab, sin bonos, preferentes ni divisas: momentum ajustado por riesgo y calidad (costo y tamaño) dentro de cada categoría. Es una foto de hoy."),
             ("Modelo por score", "Scores de momentum, salud financiera y técnico para todo el S&P 500, su promedio y Markowitz sobre las mejores. Es una foto de hoy."),
             ("Evaluador de empresas", "Análisis fundamental de cada acción del S&P 500: rentabilidad, crecimiento, caja, deuda, valoración, tendencia y comparación con competidores, con un veredicto por categoría. Es independiente de los scores y usa reglas generales que dependen del sector."),
         ]),

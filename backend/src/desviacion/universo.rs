@@ -1,4 +1,4 @@
-// Universos del canal: S&P 500 (Wikipedia), ETF (los de la sección «ETFs por gestora») e IPSA (lista fija incluida en el binario) y su
+// Universos del canal: S&P 500 (Wikipedia), ETF (los de la sección «ETFs por gestora», sin bonos, preferentes ni divisas) e IPSA (lista fija incluida en el binario) y su
 // capitalización de mercado.
 //
 // Autor: Luis Oyanader C + Claude
@@ -13,6 +13,7 @@ use rohoo::{Client, QUOTE_BATCH_SIZE};
 use serde_json::Value;
 
 use crate::config::Config;
+use crate::etfq::categoria_excluida;
 use crate::market::{get_text, parse_tables};
 use crate::{db, repo};
 
@@ -69,6 +70,7 @@ fn lista_etf_gestoras(cfg: &Config) -> Result<Vec<Empresa>> {
 }
 
 /// Convierte el reporte guardado de etfq en la lista del universo; sin reporte pide correr `topwx etfq`.
+/// Las categorías excluidas se filtran también aquí porque un reporte guardado por una versión anterior aún las trae.
 pub fn empresas_etf(raw: Option<&str>) -> Result<Vec<Empresa>> {
     let Some(raw) = raw.filter(|r| !r.is_empty()) else {
         bail!("no hay reporte de ETFs por gestora: corre topwx etfq (o el pipeline) antes");
@@ -77,7 +79,7 @@ pub fn empresas_etf(raw: Option<&str>) -> Result<Vec<Empresa>> {
     let text = |r: &Value, k: &str| r.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
     Ok(p.get("rows")
         .and_then(Value::as_array)
-        .map(|rows| rows.iter().map(|r| Empresa { ticker: text(r, "ticker"), yf: text(r, "ticker"), name: text(r, "name"), sector: text(r, "category"), mcap: f64::NAN }).collect())
+        .map(|rows| rows.iter().map(|r| Empresa { ticker: text(r, "ticker"), yf: text(r, "ticker"), name: text(r, "name"), sector: text(r, "category"), mcap: f64::NAN }).filter(|e| !categoria_excluida(&e.sector)).collect())
         .unwrap_or_default())
 }
 
@@ -164,6 +166,12 @@ mod tests {
         assert_eq!((l[0].ticker.as_str(), l[0].sector.as_str()), ("SPY", "Large Blend"));
         assert!(empresas_etf(None).unwrap_err().to_string().contains("topwx etfq"));
         assert!(empresas_etf(Some("no json")).is_err());
+    }
+
+    #[test]
+    fn etf_list_leaves_out_excluded_categories() {
+        let l = empresas_etf(Some(r#"{"rows":[{"ticker":"BND","category":"Intermediate Core Bond"},{"ticker":"SPY","category":"Large Blend"}]}"#)).unwrap();
+        assert_eq!(l.iter().map(|e| e.ticker.as_str()).collect::<Vec<_>>(), ["SPY"]);
     }
 
     #[test]
