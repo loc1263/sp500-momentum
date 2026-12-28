@@ -366,20 +366,9 @@ pub fn calcular_periodos(cfg: &Indicators, col: &Columnas, filas: &[FilaF]) -> V
         }
     };
 
-    let c_ing = m("Revenue");
-    let (c_int, c_no_int) = (opt("NetInterestIncome"), opt("NoninterestIncome"));
-    let alternativa = |f: &dyn Fn(usize) -> f64| -> f64 {
-        let x = f(c_ing);
-        if !es_nan(x) {
-            return x;
-        }
-        match (c_int, c_no_int) {
-            (Some(a), Some(b)) => f(a) + f(b),
-            _ => NAN,
-        }
-    };
-    let ing_trim = |i: usize, p: usize| alternativa(&|c| trim(i, p, c));
-    let ing_ttm = |i: usize, p: usize| alternativa(&|c| ttm(i, p, c));
+    // El ingreso de bancos y arrendadoras ya llega armado desde la etapa sec, con la misma base en todos los períodos.
+    let ing_trim = |i: usize, p: usize| trim(i, p, m("Revenue"));
+    let ing_ttm = |i: usize, p: usize| ttm(i, p, m("Revenue"));
 
     let mut salida = Vec::new();
     for i in 0..anclas.len() {
@@ -731,7 +720,7 @@ pub fn indicadores(cfg: &Config, o: &Opciones) -> Result<Informe> {
     log::info!("Panel: indicadores: verificación de acciones: {resumen}");
     logx::warn_table(&["Símbolo", "Verificación de acciones"], &sin_cap, &errs::PAN_DATO.msg(format!("{} empresas sin capitalización por la verificación de acciones", sin_cap.len())));
     if !omitidos.is_empty() {
-        log::warn!("{}", errs::PAN_DATO.msg(format!("{} omitidos de la valoración (sin año fiscal completo o sin precios): {}", omitidos.len(), omitidos.join(", "))));
+        log::warn!("{}", errs::PAN_DATO.msg(format!("{} omitidos de la valoración (sin año fiscal completo o sin precios; si cambió de CIK, ver [panel.sec.predecessors]): {}", omitidos.len(), omitidos.join(", "))));
     }
     Ok(Informe {
         etapa: "indicadores".into(),

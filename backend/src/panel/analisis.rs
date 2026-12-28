@@ -401,18 +401,27 @@ fn alertas_de(f: &FilaScreening, max_fecha: Option<NaiveDate>, a: &PanelAlerts) 
     out
 }
 
-/// Arma el ranking: una fila por empresa con valoración, ordenadas de mayor a menor puntaje (sin puntaje al final).
+/// Marca de las empresas sin año fiscal completo: figuran sin puntaje en lugar de desaparecer.
+const SIN_FUNDAMENTALES: &str = "sin_fundamentales";
+
+/// Arma el ranking: una fila por empresa, ordenadas de mayor a menor puntaje (sin puntaje al final).
 fn calcular_screening(d: &Datos, cfg: &Panel) -> Vec<FilaScreening> {
     let sc = &cfg.screening;
     let mut filas: Vec<FilaScreening> = Vec::new();
     for e in &d.empresas {
-        let Some(v) = d.val.get(&e.simbolo) else { continue };
+        let (fecha_precio, acciones, n) = match d.val.get(&e.simbolo) {
+            Some(v) => (v.fecha_precio, v.acciones.clone(), v.n.clone()),
+            None => {
+                let ultimo = d.cierre.get(&e.simbolo).and_then(|c| c.iter().zip(&d.fechas).rev().find(|(x, _)| !x.is_nan()));
+                (ultimo.map(|(_, t)| *t), SIN_FUNDAMENTALES.to_string(), ultimo.map(|(x, _)| ("Price".to_string(), *x)).into_iter().collect())
+            }
+        };
         let mut f = FilaScreening {
             e: e.clone(),
-            fecha_precio: v.fecha_precio,
-            acciones: v.acciones.clone(),
+            fecha_precio,
+            acciones,
             ultimo_periodo: None,
-            n: v.n.clone(),
+            n,
             pct: HashMap::new(),
             calidad: NAN,
             valor: NAN,
@@ -438,7 +447,7 @@ fn calcular_screening(d: &Datos, cfg: &Panel) -> Vec<FilaScreening> {
         f.puntaje = sc.quality_weight * calidad[i] + sc.value_weight * valor[i];
         puntajes.push(f.puntaje);
     }
-    for f in &mut filas {
+    for f in filas.iter_mut().filter(|f| f.acciones != SIN_FUNDAMENTALES) {
         f.alertas = alertas_de(f, max_fecha, &cfg.alerts);
     }
     let global = rango_min_desc(&puntajes);
@@ -1196,6 +1205,27 @@ mod tests {
         f.n.clear();
         f.acciones = "ok".into();
         assert!(alertas_de(&f, fecha_opt("2026-12-01"), &a).is_empty());
+    }
+
+    #[test]
+    fn companies_without_a_fiscal_year_are_listed_without_score() {
+        let dia = dateutil_must("2026-12-01");
+        let d = Datos {
+            empresas: vec![Empresa { simbolo: "NEW".into(), ..Default::default() }],
+            val: HashMap::new(),
+            ind: HashMap::new(),
+            fechas: vec![dia],
+            simbolos: vec!["NEW".into()],
+            cierre: HashMap::from([("NEW".to_string(), vec![10.0])]),
+            ajustado: HashMap::new(),
+            refs: HashMap::new(),
+            ref_fecha: vec![],
+            splits: HashMap::new(),
+            carteras: None,
+        };
+        let filas = calcular_screening(&d, &Config::default().panel);
+        assert_eq!((filas.len(), filas[0].acciones.as_str(), filas[0].fecha_precio, filas[0].n("Price")), (1, SIN_FUNDAMENTALES, Some(dia), 10.0));
+        assert!(filas[0].puntaje.is_nan() && filas[0].alertas.is_empty());
     }
 
     #[test]

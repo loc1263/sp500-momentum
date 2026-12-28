@@ -130,6 +130,9 @@ pub struct PanelSec {
     pub retry_wait_ms: i64,
     pub interval_ms: i64,
     pub timeout_s: i64,
+    /// Símbolo → CIK anteriores de la misma empresa (reorganizaciones): su historia se une a la del CIK actual.
+    #[serde(default)]
+    pub predecessors: std::collections::BTreeMap<String, Vec<i64>>,
 }
 
 impl PanelSec {
@@ -168,7 +171,7 @@ pub struct FundPeriod {
 pub const KIND_FLOW: &str = "flow";
 pub const KIND_STOCK: &str = "stock";
 
-/// Los conceptos se prueban en orden y se usa el primero que tenga dato para cada período.
+/// Los conceptos se prueban en orden y se usa el primero que tenga dato para cada período, salvo con `total`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FundMetric {
@@ -177,6 +180,19 @@ pub struct FundMetric {
     pub taxonomy: String,
     pub unit: String,
     pub concepts: Vec<String>,
+    /// Métrica de total: cada entrada de `concepts` es un candidato a base única por empresa (evita tomar un ingreso parcial). Un
+    /// candidato puede ser una suma, «A + B», o «A > + B», que solo vale si A supera a B.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub total: bool,
+    /// Conceptos que no compiten: solo completan períodos sin dato en la base (solo con `total`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fallback: Vec<String>,
+    /// Un año fiscal menor que sus acumulados de 9 o 6 meses es un error de presentación: queda vacío.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cumulative: bool,
+    /// Pago que por definición es positivo: un signo negativo solo se corrige si el acumulado menor del mismo año lo respalda.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub outflow: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

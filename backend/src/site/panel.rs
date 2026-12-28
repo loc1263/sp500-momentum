@@ -268,7 +268,7 @@ impl PanelData {
         con
     }
 
-    /// Las empresas sin puntaje con la causa: sin capitalización, sin valor o sin calidad.
+    /// Las empresas sin puntaje con la causa: sin fundamentales, sin capitalización, sin valor o sin calidad.
     fn sin_puntaje(&self) -> Value {
         Value::Array(
             self.empresas
@@ -276,6 +276,7 @@ impl PanelData {
                 .filter(|e| num(e, "puntaje").is_none())
                 .map(|e| {
                     let motivo = match () {
+                        _ if text(e, "acciones") == "sin_fundamentales" => "sin fundamentales: la SEC no tiene un año fiscal completo (empresa nueva o escisión)",
                         _ if num(e, "capitalizacion").is_none() => "sin capitalización (varias clases de acciones o acciones inconsistentes)",
                         _ if num(e, "valor").is_none() => "sin valor: faltan múltiplos válidos",
                         _ if num(e, "calidad").is_none() => "sin calidad: faltan fundamentales",
@@ -538,6 +539,7 @@ mod tests {
             emp("BBB", "Salud", Some(80.0), json!({})),
             emp("CCC", "Tecnología", None, json!({})),
             emp("DDD", "Tecnología", None, json!({"capitalizacion": 5, "valor": 1})),
+            emp("EEE", "Tecnología", None, json!({"acciones": "sin_fundamentales"})),
         ];
         let r = data(es).resumen();
         assert_eq!((r["top"].as_array().unwrap().len(), r["revisar"][0]["simbolo"].as_str()), (1, Some("AAA")));
@@ -545,6 +547,7 @@ mod tests {
         assert_eq!((r["desde"].as_str(), r["sesiones"].as_i64(), r["sectores"].as_i64()), (Some("2026-11-30"), Some(2), Some(2)));
         assert_eq!(r["sin_puntaje"][0]["motivo"], "sin capitalización (varias clases de acciones o acciones inconsistentes)");
         assert_eq!(r["sin_puntaje"][1]["motivo"], "sin calidad: faltan fundamentales");
+        assert!(r["sin_puntaje"][2]["motivo"].as_str().unwrap().starts_with("sin fundamentales"));
     }
 
     #[test]

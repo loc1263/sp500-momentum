@@ -36,6 +36,11 @@ retry_wait_ms = 1000
 interval_ms = 125
 timeout_s = 120
 
+# Empresas que cambiaron de CIK al reorganizarse: la SEC deja la historia anterior en el CIK antiguo.
+[panel.sec.predecessors]
+XOM = [34088]
+SYY = [96021]
+
 [panel.fundamentals]
 
 # Períodos de los hechos de flujo según su duración en días. Los hechos con otra duración se ignoran.
@@ -60,13 +65,25 @@ name = "FY"
 min_days = 350
 max_days = 380
 
-# Métricas: una columna por cada una, en este orden. El primer concepto con dato gana para cada período.
+# Métricas: una columna por cada una, en este orden. El primer concepto con dato gana para cada período, salvo en las métricas con
+# `total`, donde cada empresa usa una sola base (ver src/panel/sec.rs).
 [[panel.fundamentals.metrics]]
 name = "Revenue"
 kind = "flow"
 taxonomy = "us-gaap"
 unit = "USD"
-concepts = ["Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueNet", "RevenuesNetOfInterestExpense"]
+# Orden de preferencia. Bancos: interés neto más no financieros. Arrendadoras (REIT): arriendos más contratos con clientes.
+concepts = [
+  "Revenues",
+  "RevenuesNetOfInterestExpense",
+  "InterestIncomeExpenseNet + NoninterestIncome",
+  "RevenueFromContractWithCustomerExcludingAssessedTax",
+  "SalesRevenueNet",
+  "OperatingLeaseLeaseIncome > + RevenueFromContractWithCustomerExcludingAssessedTax",
+]
+fallback = ["RevenueFromContractWithCustomerIncludingAssessedTax"]
+total = true
+cumulative = true
 
 [[panel.fundamentals.metrics]]
 name = "CostOfRevenue"
@@ -172,6 +189,8 @@ kind = "flow"
 taxonomy = "us-gaap"
 unit = "USD"
 concepts = ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets", "PaymentsToAcquireOtherPropertyPlantAndEquipment", "PaymentsForCapitalImprovements"]
+cumulative = true
+outflow = true
 
 [[panel.fundamentals.metrics]]
 name = "DividendsPaid"
@@ -179,6 +198,8 @@ kind = "flow"
 taxonomy = "us-gaap"
 unit = "USD"
 concepts = ["PaymentsOfDividends", "PaymentsOfDividendsCommonStock"]
+cumulative = true
+outflow = true
 
 [[panel.fundamentals.metrics]]
 name = "ShareRepurchases"
@@ -186,6 +207,8 @@ kind = "flow"
 taxonomy = "us-gaap"
 unit = "USD"
 concepts = ["PaymentsForRepurchaseOfCommonStock"]
+cumulative = true
+outflow = true
 
 [[panel.fundamentals.metrics]]
 name = "TotalAssets"

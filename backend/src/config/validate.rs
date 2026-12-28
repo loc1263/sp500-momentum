@@ -207,6 +207,11 @@ impl Config {
         p.min("panel.sec", "retries", c.sec.retries, 1);
         p.at_least0("panel.sec", "interval_ms", c.sec.interval_ms as f64);
         p.positive("panel.sec", "timeout_s", c.sec.timeout_s as f64);
+        for (simbolo, ciks) in &c.sec.predecessors {
+            if ciks.iter().any(|c| *c <= 0) {
+                p.add("panel.sec", "predecessors", "los CIK deben ser positivos", simbolo);
+            }
+        }
         if c.sec.forms.is_empty() {
             p.add("panel.sec", "forms", "no puede estar vacía", &c.sec.forms);
         }
@@ -223,6 +228,9 @@ impl Config {
             }
             if m.concepts.is_empty() {
                 p.add("panel.fundamentals.metrics", "concepts", "no puede estar vacía", &m.name);
+            }
+            if !m.total && (!m.fallback.is_empty() || m.concepts.iter().any(|c| c.contains('+'))) {
+                p.add("panel.fundamentals.metrics", "concepts", "las sumas y fallback requieren total = true", &m.name);
             }
         }
         let periods: std::collections::HashSet<&str> = c.fundamentals.periods.iter().map(|x| x.name.as_str()).collect();
