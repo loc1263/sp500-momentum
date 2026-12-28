@@ -98,6 +98,25 @@ describe('DesviacionView', () => {
     await poner(q(w, '#dv-fb'), '≥ +3σ');
   });
 
+  it('«Todos» marca y desmarca los cuatro plazos y refleja las marcas parciales', async () => {
+    const w = await montar([fila('AAA', -3.4), fila('BBB', 0, { slope1_yr_pct: -2 }), fila('CCC', 2.5, { bajista: true })]);
+    const plazos = () => ['#dv-fd', '#dv-fd5', '#dv-fd3', '#dv-fd1'].map((id) => q(w, id).checked);
+    const todos = q(w, '#dv-fdt');
+    await poner(todos, true);
+    expect(plazos()).toEqual([true, true, true, true]);
+    expect(qq(w, 'tbody tr').map((r) => r.getAttribute('data-t'))).toEqual(['AAA']);
+    await poner(q(w, '#dv-fd3'), false);
+    expect([todos.checked, todos.indeterminate]).toEqual([false, true]);
+    await poner(q(w, '#dv-fd3'), true);
+    expect([todos.checked, todos.indeterminate]).toEqual([true, false]);
+    await poner(todos, false);
+    expect(plazos()).toEqual([false, false, false, false]);
+    expect(qq(w, 'tbody tr')).toHaveLength(3);
+    await poner(todos, true);
+    await clic(q(w, '.dv-kpi[data-k=""]'));
+    expect(plazos()).toEqual([false, false, false, false]);
+  });
+
   it('los KPI filtran por señal o seleccionan la más barata', async () => {
     const w = await montar();
     await clic(q(w, '.dv-kpi[data-k=c10]'));

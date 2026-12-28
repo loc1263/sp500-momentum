@@ -431,6 +431,8 @@ details.more p { margin: var(--space-1) 0 0; color: var(--muted); max-width: 90c
 .dv-leyenda .l-rojo { background: #c8202d; }
 .dv-leyenda .l-verde { background: #2da44e; }
 .dv-leyenda .l-azul { background: #3b82f6; }
+.dv-tend { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); font-size: var(--fs-md); }
+@media (max-width: 640px) { .dv-tend { column-gap: var(--space-3); } .dv-tend > span { flex-basis: 100%; } }
 .dv-ck { flex-direction: row !important; align-items: center; gap: 6px !important; cursor: pointer; font-size: var(--fs-md) !important; color: var(--fg) !important; }
 .dv-zc { display: inline-flex; align-items: center; gap: var(--space-2); justify-content: flex-end; }
 .dv-zb { position: relative; display: inline-block; width: 56px; height: 8px; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }

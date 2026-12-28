@@ -13,6 +13,7 @@ import { fetchJSON } from '../lib/fetch-json.js';
 import { htmlLimpio } from '../lib/sanitize.js';
 
 const SIN_FILTROS = { q: '', sector: '', banda: '', sig: '', alcista10: false, alcista5: false, alcista3: false, alcista1: false };
+const ALCISTAS = ['alcista10', 'alcista5', 'alcista3', 'alcista1'];
 const SENALES = [['', 'Todas las señales'], ['c10', '-3σ a 10 años'], ['c5', '-3σ a 5 años'], ['c3', '-3σ a 3 años'], ['c1', '-3σ a 1 año'], ['any', '-3σ a cualquier plazo']];
 
 const seniales = (r) => HORIZONTES.map((h) => (datosCaja(r, h).z <= -3 ? `${h}a ${fmt(datosCaja(r, h).z)}` : '')).filter(Boolean).join(' · ');
@@ -131,7 +132,7 @@ export class DesviacionView extends Elemento {
 
   async kpi(k) {
     if (k === 'barata') return this.mostrar(this.resumen.barata.ticker);
-    this.filtrarPor({ q: '', sector: '', banda: '', alcista10: false, alcista5: false, sig: k });
+    this.filtrarPor({ ...SIN_FILTROS, sig: k });
     await this.updateComplete;
     this.querySelector('#dv-tabla')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   }
@@ -226,6 +227,8 @@ export class DesviacionView extends Elemento {
     const texto = (e) => this.filtrarPor({ q: e.target.value });
     const elegir = (campo) => (e) => this.filtrarPor({ [campo]: e.target.value });
     const casilla = (id, campo) => html`<input id=${id} type="checkbox" .checked=${live(f[campo])} @change=${(e) => this.filtrarPor({ [campo]: e.target.checked })}>`;
+    const marcadas = ALCISTAS.filter((k) => f[k]).length;
+    const todas = (e) => this.filtrarPor(Object.fromEntries(ALCISTAS.map((k) => [k, e.target.checked])));
     const opcion = (campo, v, t) => html`<option value=${v} .selected=${v === f[campo]}>${t}</option>`;
     return html`<h3 class="dv-h">Ranking completo</h3><p class="muted">De más barato a más caro según z a 10 años (z log en ETF). Haga clic en un encabezado para ordenar y en una fila para ver su canal.</p><div class="controls"><label class="grow">Buscar <input id="dv-q" type="search" placeholder="Ticker o nombre" .value=${live(f.q)} @input=${texto}></label><label>Sector<select id="dv-fs" @change=${elegir('sector')}><option value="" .selected=${f.sector === ''}>Todos ${U.etf ? 'las categorías' : 'los sectores'}</option>${repeat(
       this.resumen.sectores,
@@ -233,7 +236,7 @@ export class DesviacionView extends Elemento {
       (s) => opcion('sector', s, s),
     )}</select></label><label>Banda<select id="dv-fb" @change=${elegir('banda')}><option value="" .selected=${f.banda === ''}>Todas las bandas</option>${BANDAS.map(
       (b) => html`<option .selected=${b === f.banda}>${b}</option>`,
-    )}</select></label><label>Señal <select id="dv-fm" @change=${elegir('sig')}>${SENALES.map(([v, t]) => opcion('sig', v, t))}</select></label><label class="dv-ck">${casilla('dv-fd', 'alcista10')} Solo alcista 10 años</label><label class="dv-ck">${casilla('dv-fd5', 'alcista5')} Solo alcista 5 años</label><label class="dv-ck">${casilla('dv-fd3', 'alcista3')} Solo alcista 3 años</label><label class="dv-ck">${casilla('dv-fd1', 'alcista1')} Solo alcista 1 año</label></div><div class="wrap"><table id="dv-tabla"><thead><tr>${repeat(
+    )}</select></label><label>Señal <select id="dv-fm" @change=${elegir('sig')}>${SENALES.map(([v, t]) => opcion('sig', v, t))}</select></label><div class="dv-tend" role="group" aria-labelledby="dv-tend-t"><span id="dv-tend-t" class="muted">Solo tendencia alcista:</span><label class="dv-ck"><input id="dv-fdt" type="checkbox" .checked=${live(marcadas === ALCISTAS.length)} .indeterminate=${live(marcadas > 0 && marcadas < ALCISTAS.length)} @change=${todas}> Todos</label><label class="dv-ck">${casilla('dv-fd', 'alcista10')} 10 años</label><label class="dv-ck">${casilla('dv-fd5', 'alcista5')} 5 años</label><label class="dv-ck">${casilla('dv-fd3', 'alcista3')} 3 años</label><label class="dv-ck">${casilla('dv-fd1', 'alcista1')} 1 año</label></div></div><div class="wrap"><table id="dv-tabla"><thead><tr>${repeat(
       cols,
       (c) => c[0],
       (c) => html`<th class=${c[2] ? nothing : 'r'} aria-sort=${orden.k === c[0] ? (orden.dir > 0 ? 'ascending' : 'descending') : 'none'}><button type="button" class="sort" data-k=${c[0]} @click=${() => this.ordenarPor(c[0])}>${c[1]}<span class="arrow">${orden.k === c[0] ? (orden.dir > 0 ? ' ▲' : ' ▼') : ''}</span></button></th>`,
