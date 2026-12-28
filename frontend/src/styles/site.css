@@ -368,6 +368,8 @@ h3 { font-size: var(--fs-lg); margin: var(--space-4) 0 var(--space-2); }
 details.more { margin: var(--space-1) 0 var(--space-2); font-size: var(--fs-md); }
 details.more summary { cursor: pointer; color: var(--accent); width: fit-content; }
 details.more p { margin: var(--space-1) 0 0; color: var(--muted); max-width: 90ch; }
+details.more ul { margin: var(--space-1) 0 0; padding-left: 18px; color: var(--muted); max-width: 90ch; }
+details.more li { margin: 2px 0; }
 .tfilters input[type='search'] { padding: 5px 10px; min-height: 32px; }
 
 /* Conejito del pie (lib/bunny.js) */
