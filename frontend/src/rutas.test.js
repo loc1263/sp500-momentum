@@ -10,7 +10,7 @@ import { VISTAS, cargarVista, vistaDe } from './rutas.js';
 describe('rutas', () => {
   it('declara la raíz, una vista por página y el comodín', () => {
     expect(Object.keys(VISTAS)).toEqual(PAGES);
-    expect(vistaDe('/')).toBe(VISTAS.index);
+    expect(vistaDe('/')).toBe(VISTAS.evaluador);
     for (const p of PAGES) expect(vistaDe(`/${p}.html`)).toBe(VISTAS[p]);
   });
 

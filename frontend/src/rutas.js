@@ -23,8 +23,9 @@ export const VISTAS = {
 };
 const NO_ENCONTRADA = ['vista-no-encontrada', () => import('./views/NotFoundView.js')];
 
+// La raíz abre la página de inicio, la primera del menú; index.html es la dirección de Momentum.
 export const vistaDe = (path) => {
-  const nombre = path === '/' ? 'index' : path.match(/^\/([^/]+)\.html$/)?.[1];
+  const nombre = path === '/' ? 'evaluador' : path.match(/^\/([^/]+)\.html$/)?.[1];
   return Object.hasOwn(VISTAS, nombre ?? '') ? VISTAS[nombre] : NO_ENCONTRADA;
 };
 

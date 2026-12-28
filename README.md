@@ -12,7 +12,7 @@ estático, con cada tabla descargable en CSV. Además rankea ETFs y acciones con
 
 ## Qué incluye
 
-La barra de pestañas tiene ocho grupos: **Momentum** (Momentum residual), **ETFs**, **Acciones por score**, **Análisis fundamental** (Evaluador de empresas), **Visor**, **Sectores**, **Panel SP500** y **Desviación estándar**.
+La barra de pestañas tiene ocho grupos: **Análisis fundamental** (Evaluador de empresas), **Desviación estándar**, **ETFs**, **Acciones por score**, **Momentum** (Momentum residual), **Panel SP500**, **Sectores** y **Visor**.
 
 - **Momentum residual**: las carteras de hoy, de 10 y de 20 acciones, una tabla debajo de la otra: las mejores del S&P 500 por retorno 12-2 sobre residuos de mercado, tamaño y valor, ponderadas por el inverso de la volatilidad y con tope por acción y por sector. Muestra los cambios contra la cartera anterior, el peso por sector y el seguimiento, y cada tabla se descarga en CSV.
 - **ETFs por gestora**: los ETFs de iShares, Vanguard, SPDR, Invesco y Schwab (sin bonos, preferentes ni divisas), con momentum y calidad (costo y tamaño).

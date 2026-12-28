@@ -19,14 +19,23 @@ struct Tab {
     file: &'static str,
 }
 
+/// En el orden del menú. La primera es la página de inicio; al cambiarla, ajustar también la raíz en frontend/src/rutas.js.
 const TABS: [Tab; 12] = [
     Tab {
-        id: "momentum",
-        group: "Momentum",
-        label: "Momentum residual",
-        title: "Momentum residual del S&P 500",
-        file: "index.html",
-        sub: "Cada mes se compran las acciones del S&P 500 con más retorno entre 12 y 2 meses atrás, una vez descontado lo que explican el mercado, el tamaño y el valor, ponderadas por el inverso de su volatilidad.",
+        id: "evaluador",
+        group: "Análisis fundamental",
+        label: "Evaluador de empresas",
+        title: "Evaluador de empresas",
+        file: "evaluador.html",
+        sub: "Análisis fundamental de cada acción del S&P 500: rentabilidad, crecimiento, caja, deuda, valoración, tendencia y comparación con competidores. Es independiente de los scores.",
+    },
+    Tab {
+        id: "desviacion",
+        group: "Desviación estándar",
+        label: "Canal de precios",
+        title: "Canal de desviación estándar",
+        file: "desviacion.html",
+        sub: "Regresión lineal del precio con bandas a ±1, ±2, ±3 y ±4 desviaciones estándar, en ventanas de 10 y 5 años, para el S&P 500, los ETF y el IPSA de Chile.",
     },
     Tab {
         id: "etfq",
@@ -45,20 +54,12 @@ const TABS: [Tab; 12] = [
         sub: "Scores de momentum, salud financiera y técnico de las acciones del S&P 500, su promedio y Markowitz sobre las mejores.",
     },
     Tab {
-        id: "evaluador",
-        group: "Análisis fundamental",
-        label: "Evaluador de empresas",
-        title: "Evaluador de empresas",
-        file: "evaluador.html",
-        sub: "Análisis fundamental de cada acción del S&P 500: rentabilidad, crecimiento, caja, deuda, valoración, tendencia y comparación con competidores. Es independiente de los scores.",
-    },
-    Tab {
-        id: "visor",
-        group: "Visor",
-        label: "Acciones y ETFs",
-        title: "Visor de acciones y ETFs",
-        file: "visor.html",
-        sub: "Rendimientos de 1 a 12 meses y de 1 a 5 años, Sharpe, beta, caída máxima y comparación contra SPY de las acciones de EE. UU. con capitalización mayor a 100 B y de los ETFs de mayor AUM.",
+        id: "momentum",
+        group: "Momentum",
+        label: "Momentum residual",
+        title: "Momentum residual del S&P 500",
+        file: "index.html",
+        sub: "Cada mes se compran las acciones del S&P 500 con más retorno entre 12 y 2 meses atrás, una vez descontado lo que explican el mercado, el tamaño y el valor, ponderadas por el inverso de su volatilidad.",
     },
     Tab {
         id: "panel",
@@ -109,12 +110,12 @@ const TABS: [Tab; 12] = [
         sub: "Los 11 ETF sectoriales SPDR: señal de rotación mensual (los mejores por retorno a 12 meses) y seguimiento de tendencia a 5 y 20 días frente al SPY.",
     },
     Tab {
-        id: "desviacion",
-        group: "Desviación estándar",
-        label: "Canal de precios",
-        title: "Canal de desviación estándar",
-        file: "desviacion.html",
-        sub: "Regresión lineal del precio con bandas a ±1, ±2, ±3 y ±4 desviaciones estándar, en ventanas de 10 y 5 años, para el S&P 500, los ETF y el IPSA de Chile.",
+        id: "visor",
+        group: "Visor",
+        label: "Acciones y ETFs",
+        title: "Visor de acciones y ETFs",
+        file: "visor.html",
+        sub: "Rendimientos de 1 a 12 meses y de 1 a 5 años, Sharpe, beta, caída máxima y comparación contra SPY de las acciones de EE. UU. con capitalización mayor a 100 B y de los ETFs de mayor AUM.",
     },
 ];
 
@@ -180,7 +181,8 @@ mod tests {
         let m = Meta { generated: "2026-12-01 10:00:00".into(), run_date: "2026-12-01".into() };
         let s = shell("panel", "panel-riesgo", &m, "", Value::Null);
         let groups = s["Groups"].as_array().unwrap();
-        assert_eq!(groups.len(), 8);
+        let labels: Vec<_> = groups.iter().map(|g| g["Label"].as_str().unwrap()).collect();
+        assert_eq!(labels, ["Análisis fundamental", "Desviación estándar", "ETFs", "Acciones por score", "Momentum", "Panel SP500", "Sectores", "Visor"]);
         let panel = groups.iter().find(|g| g["Label"] == "Panel SP500").unwrap();
         assert_eq!(panel["Links"].as_array().unwrap().len(), 5);
         assert!(panel["Links"].as_array().unwrap().iter().any(|l| l["Active"] == true));
@@ -190,10 +192,11 @@ mod tests {
     }
 
     #[test]
-    fn home_is_the_momentum_page_and_about_has_no_run_date() {
+    fn home_is_the_evaluator_page_and_about_has_no_run_date() {
         let m = Meta { run_date: "2026-12-01".into(), ..Default::default() };
-        let home = shell("momentum", "momentum", &m, "fallback", Value::Null);
-        assert_eq!((home["Title"].as_str(), home["Home"]["Active"].as_bool()), (Some("Momentum residual del S&P 500"), Some(true)));
+        let home = shell("evaluador", "evaluador", &m, "fallback", Value::Null);
+        assert_eq!((home["Title"].as_str(), home["Home"]["Active"].as_bool()), (Some("Evaluador de empresas"), Some(true)));
+        assert_eq!(home["Home"]["Href"], "evaluador.html");
         assert!(home["Footer"].as_str().unwrap().starts_with("Generado el fallback."));
         let about = shell("about", "about", &m, "", Value::Null);
         assert_eq!((about["Sub"].as_str(), about["About"]["Active"].as_bool()), (Some("Qué se muestra en esta aplicación y cómo leerlo."), Some(true)));

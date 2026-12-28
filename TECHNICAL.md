@@ -711,7 +711,7 @@ report, cleanup, pipeline...) está en [`backend/README.md`](backend/README.md).
 | Archivo | Responsabilidad |
 |---|---|
 | `mod.rs` | Lee los JSON (`load_inputs`), arma los datos de cada página y los escribe en `frontend/` (`build`); si falta un JSON, la página lo avisa. Escribe los JSON con números `1` y no `1.0` |
-| `shell.rs` | Cáscara común: encabezado, pestañas en ocho grupos (Momentum, ETFs, Acciones por score, Análisis fundamental, Visor, Sectores, Panel SP500 y Desviación estándar), Home / About / tema, subtítulo y pie (fecha de generación y aviso de que no es una recomendación de inversión) |
+| `shell.rs` | Cáscara común: encabezado, pestañas en ocho grupos (Análisis fundamental, Desviación estándar, ETFs, Acciones por score, Momentum, Panel SP500, Sectores y Visor), Home / About / tema, subtítulo y pie (fecha de generación y aviso de que no es una recomendación de inversión) |
 | `momentum.rs` | Momentum residual (Home): una tabla por cartera (10 y 20 acciones, una debajo de la otra) con cambios, peso por sector y seguimiento; las celdas numéricas llevan su valor crudo para el CSV |
 | `etfq.rs`, `quant.rs` | ETFs por gestora y modelo por score (cómo se calcula, Markowitz y ranking) |
 | `evaluator.rs`, `flows.rs`, `src/xlsx.rs` | Evaluador: listado, ficha de cada empresa (`empresas/<TICKER>.json`), diagramas de flujos (Sankey en SVG) y exportación a Excel |

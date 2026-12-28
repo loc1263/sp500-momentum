@@ -76,7 +76,7 @@ describe('NotFoundView', () => {
     await esperar();
     expect(shell.value).toBeNull();
     expect(document.title).toContain('Página no encontrada');
-    expect($(w, 'a').getAttribute('href')).toBe('/index.html');
+    expect($(w, 'a').getAttribute('href')).toBe('/evaluador.html');
   });
 });
 
