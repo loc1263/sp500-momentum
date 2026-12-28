@@ -108,7 +108,7 @@ topwx pipeline --skip-site      # no genera el sitio estático al final
 Cada paso corre en su propio proceso y, si uno obligatorio falla, no se lanzan más (los que ya corren terminan). Al final imprime el tiempo de cada paso.
 
 Los pasos independientes corren a la vez (`--jobs`, 4 por defecto), cada uno con su propio ritmo hacia Yahoo (≈25 solicitudes por segundo); con 4 a la vez no hubo límites de Yahoo ni con `--no-cache`. Su salida se imprime entera al terminar cada paso. Dependencias: `desviacion` espera a `etfq` (lee su resultado), `evaluator` espera a `quant` (lee su OHLCV) y `export`, `site` y `prune` esperan a todos los demás. El historial y el JSON los escribe solo el paso `export`, para que los pasos paralelos no se pisen.
-Las excepciones son el evaluador de empresas, el visor y el canal de desviación estándar, que son pasos **opcionales**: si falla (por ejemplo por un límite de Yahoo) se avisa y el pipeline sigue, así el resto se exporta y se publica igual; el resumen lo marca como «FALLÓ (opcional, se siguió)» y el código de salida no cambia.
+El evaluador de empresas es obligatorio porque su página es la portada del sitio. Las excepciones son el visor, el canal de desviación estándar, el Panel SP500 y los sectores, que son pasos **opcionales**: si falla (por ejemplo por un límite de Yahoo) se avisa y el pipeline sigue, así el resto se exporta y se publica igual; el resumen lo marca como «FALLÓ (opcional, se siguió)» y el código de salida no cambia.
 
 ### Scripts sueltos
 
@@ -161,13 +161,13 @@ contra el SPY y sus posiciones abiertas y cerradas.
 ### Evaluador de empresas (`topwx evaluator`)
 
 Análisis fundamental de cada acción del **S&P 500 actual** (~500 empresas), una foto de hoy. Es una
-sección aparte: **no usa ni modifica** los scores, el ranking, las tablas de precios ni `fundamentals` de los otros modelos. De ellos
-toma solo las listas de tickers (el S&P 500 actual de la base). Los datos salen de Yahoo Finance
-vía `rohoo` (`quoteSummary`, `fundamentals-timeseries` y el historial diario de 1 año: 3 requests por empresa, más uno del S&P 500; ~70 segundos en total) y no se guardan en SQLite:
-cada corrida los baja de nuevo y reemplaza el JSON.
+sección aparte: **no usa ni modifica** los scores ni el ranking de los otros modelos. Los datos salen de Yahoo Finance vía `rohoo`
+(`quoteSummary`, `fundamentals-timeseries` y el historial diario de 1 año). `quoteSummary` y las series se guardan en SQLite (tabla `fundamentals`, `src/company.rs`),
+compartida con el modelo por score y reutilizada durante `[quant] fundamentals_ttl_days` = 7 días. El historial de precios sale del OHLCV que dejó `quant` ese día y solo se baja
+si falta; el del S&P 500 se pide en cada corrida.
 
 ```
-topwx evaluator             # ~70 segundos
+topwx evaluator             # ~1 minuto sin caché
 ```
 
 El resultado es `[evaluator] output` (`output/evaluator.json`, ignorado por git como `report.json`), que la página
@@ -188,10 +188,14 @@ sus métricas, nivel (`good`, `warn`, `bad`, `info`, `na`) y veredicto. Los umbr
   `quoteSummary` no cuadran con los estados financieros (en MSFT el FCF de `quoteSummary` era 3 mil millones contra 60 reales). Con esas series se
   calculan el EV (capitalización + deuda − caja; sin dato si las monedas difieren), EV/EBITDA, EV/FCF, deuda neta/EBITDA y ROIC
   (EBIT × (1 − tasa) ÷ capital invertido).
+- **Series que Yahoo dejó de entregar** (`src/company.rs`): faltan los ingresos totales, el EBITDA de 12 meses y el EPS. Cada serie vacía se completa entera desde una sola
+  fuente. Ingresos (anuales y trimestrales): utilidad bruta + costo de ventas si cubren las mismas fechas que los ingresos operacionales, y si no, estos últimos (que en algunas
+  empresas difieren de los totales). EBITDA: el de `quoteSummary`; el normalizado solo si falta. Depreciación y amortización: la depreciación conciliada. El EPS anual no
+  tiene sustituto y la Tendencia lo muestra como «Sin datos». Una respuesta sin ingresos anuales no se guarda en el caché.
 - **Diagramas de flujos** (ficha de la empresa, `src/evaluator/statements.rs` y `src/site/flows.rs`): dos diagramas Sankey por ejercicio anual
   (Yahoo trae hasta 4): *ingresos* (ingresos → costo de ventas y utilidad bruta → gastos operativos (SG&A, I+D) y utilidad operativa → antes de impuestos → impuestos y utilidad neta)
   y *caja* (utilidad neta, pago en acciones, depreciación y capital de trabajo → flujo operativo → CapEx y flujo libre → recompras, dividendos, pago de deuda y caja retenida).
-  Los datos son series anuales que se suman a la descarga compartida de `src/company.rs` (`Types`; subir `version` obliga a bajar de nuevo el caché). Las partidas que no se
+  Los datos son series anuales que se suman a la descarga compartida de `src/company.rs` (`TYPES`; subir `VERSION` obliga a bajar de nuevo el caché). Las partidas que no se
   informan se derivan de las demás para que los flujos cuadren (impuestos = antes de impuestos − utilidad neta; capital de trabajo = flujo operativo − utilidad neta − pago en acciones − depreciación).
   Si el ejercicio tuvo pérdida, flujo libre negativo o la empresa no informa costo de ventas (bancos y aseguradoras), el diagrama no se dibuja y la ficha dice por qué. El SVG sale
   del backend y se inserta tal cual; en pantallas angostas se desplaza de lado. No hay desglose de ingresos por línea de negocio: Yahoo no lo entrega.
@@ -257,7 +261,8 @@ columnas, filas (`null` = sin dato) y cómo se formatea y se colorea cada column
 - **Color**: los rendimientos, `vs_ma200` y los relativos son verdes si son > 0 y rojos si son < 0. Verde también: Sharpe > 1, caída
   máxima ≥ −25%, distancia al máximo ≥ −10%, dividendo ≥ 2% y TER ≤ 0,20% (solo ETFs).
 - **Apalancados**: se descartan los ETFs apalancados e inversos del universo (por nombre y categoría, `visor.IsLeveraged`), salvo los de
-  `[visor] tickers` o con `include_leveraged = true`. Las acciones preferentes (sin capitalización propia) quedan fuera.
+  `[visor] tickers` o con `include_leveraged = true`. Las acciones preferentes (ticker `-P…`, como WFC-PC) quedan fuera
+  de «Acciones» y de «Más de 50 años».
 - **Caché de historial**: usa la caché de precios compartida de `[price_cache]`, que pide a Yahoo solo los días nuevos.
 - **Cobertura mínima**: si menos de `[visor] min_coverage` (50%) de los instrumentos de un tipo tienen datos, no se guarda nada y se
   conserva el JSON anterior (`TOP-VIS-004`). Los que no tienen historial se avisan con `TOP-VIS-003`.
@@ -265,7 +270,7 @@ columnas, filas (`null` = sin dato) y cómo se formatea y se colorea cada column
 ### Desviación estándar (`topwx desviacion`)
 
 Canal de regresión lineal del cierre ajustado con bandas a ±1, ±2, ±3 y ±4σ (σ de los residuos, ddof = 1, escala lineal, como el indicador de
-TradingView). Para cada instrumento calcula el canal largo (2500 sesiones, ~10 años) y el corto (1250, con su propia regresión), el z de hoy
+TradingView). Para cada instrumento calcula los canales de 10, 5, 3 y 1 año (2500, 1250, 750 y 250 sesiones, cada uno con su propia regresión), el z de hoy
 (`(precio − recta) / σ`), el z en escala logarítmica (`z_log`), el precio de las bandas -3σ y -4σ y el % que falta para tocarlas. Es una sección
 aparte: arma su propio universo y baja `[desviacion] years` (11) años de precios en cada corrida, sin usar SQLite.
 
@@ -278,8 +283,11 @@ topwx desviacion
   correr después de etfq; sin ese reporte el universo falla con `TOP-DES-001`) e IPSA (`ipsa_lista.csv`, tickers `.SN`, precios en CLP).
   La lista del IPSA se edita a mano y va incluida en el binario (`include_str!`); cambia cada enero. El ranking va por `z` y, en ETF, por `z_log`.
 - **Salida** (`[desviacion] output_dir`, `output/desviacion/`, ignorada por git): por universo, `<id>/index.json` (tabla) y
-  `<id>/series/<TICKER>.json` (precios semanales y coeficientes de ambas regresiones). `topwx site` los copia a `frontend/public/desviacion/` y
+  `<id>/series/<TICKER>.json` (precios semanales y coeficientes de cada regresión). `topwx site` los copia a `frontend/public/desviacion/` y
   `desviacion.js` baja la tabla al abrir la página y la serie al elegir un instrumento.
+- **Pendiente** (`slope_yr_pct` y las de 5, 3 y 1 año): tasa anual compuesta de la regresión de ln(precio) de la misma ventana,
+  `exp(b·252) − 1`; `bajista` es pendiente a 10 años negativa. El canal dibujado y `z` siguen siendo lineales, así que sus inclinaciones pueden
+  no coincidir.
 - **Omitidos**: los instrumentos con menos de 500 sesiones no entran; los de menos de 2500 usan lo disponible (`historia_corta`).
 - **Cobertura mínima**: si menos de `[desviacion] min_coverage` (50%) de un universo tiene precios, ese universo no se guarda y se conserva el
   anterior (`TOP-DES-003`); un universo que falla no detiene a los demás (`TOP-DES-001`) y solo es error que ninguno quede listo (`TOP-DES-004`).
@@ -331,14 +339,22 @@ topwx panel --simbolos AAPL,MSFT,BRK.B        # modo parcial: los archivos lleva
     `^GSPC` (beta y correlación) y `^IRX` (tasa libre de riesgo del Sharpe). Un símbolo cuyo último precio es anterior al del resto se avisa.
     Archivos: `sp500_precios.csv`, `sp500_splits.csv`, `referencias.csv` y `sp500_empresas.csv` (con sector GICS).
   - `sec` (`sec.rs`, `sec_http.rs`): baja el `companyfacts` XBRL de cada empresa y arma `sec_fundamentales.csv` (una
-    fila por empresa y período Q, 6M, 9M o FY, una columna por métrica de `[[panel.fundamentals.metrics]]`; el primer concepto con dato gana)
-    y `sec_acciones.csv` (los hechos de acciones en circulación que usa la valoración). Para cada período se usa el hecho presentado más
-    recientemente (`Filed` máximo): las cifras son las últimas reexpresadas, no las originales.
+    fila por empresa y período Q, 6M, 9M o FY, una columna por métrica de `[[panel.fundamentals.metrics]]`; el primer concepto con dato gana,
+    salvo en los ingresos) y `sec_acciones.csv` (los hechos de acciones en circulación que usa la valoración). Para cada período se usa el hecho presentado más
+    recientemente (`Filed` máximo): las cifras son las últimas reexpresadas, no las originales. Excepción: un año completo del 10-K manda
+    sobre uno de un 10-Q posterior.
+    - **Ingresos** (`total`): compiten los conceptos de total y dos sumas (interés neto + no financieros en bancos; arriendos + contratos
+      en REIT, si los arriendos son lo principal). Cada empresa usa como base el primero, en orden de preferencia, que no sea parcial
+      (≥ 75 % del mayor) y cubra ≥ 80 % de los períodos de los últimos dos años del más completo; otro solo completa huecos si difiere de la base 5 % o menos, o
+      nunca se solapan, para no mezclar bases entre trimestres y años.
+    - **Depuración:** en ingresos, dividendos, recompras y capex, un año menor que sus 9 o 6 meses queda vacío (`cumulative`). Un pago con
+      signo negativo se corrige solo si el acumulado menor del mismo año lo respalda; si no, queda vacío (`outflow`).
+    - **Cambios de CIK:** `[panel.sec.predecessors]` une la historia del CIK anterior (XOM, SYY).
   - `indicadores` (`indicadores.rs`, `estadistica.rs`): trimestres derivados de los acumulados (Q4 = FY − 9M; el TTM suma el año
     fiscal previo), márgenes, retornos, apalancamiento y crecimiento (`sp500_indicadores.csv`), y la valoración actual (`sp500_valoracion.csv`).
     Un ratio queda vacío si el denominador es nulo o negativo, y los cambios interanuales si la base es ≤ 0. La deuda total suma la deuda de
-    largo plazo, la porción corriente (sin contarla dos veces) y los arrendamientos financieros. Los símbolos con historia corta (p. ej. XOM, HONA,
-    VYLR) no tienen año fiscal completo y quedan fuera.
+    largo plazo, la porción corriente (sin contarla dos veces) y los arrendamientos financieros. Las empresas sin un año fiscal completo
+    (p. ej. escisiones recientes como HONA o VYLR) no tienen fila en `sp500_valoracion.csv`, pero figuran sin puntaje, con la marca `sin_fundamentales` en `empresas.json`.
   - `carteras` (`carteras.rs`): 13F-HR originales de los gestores de `[[panel.portfolios.managers]]` (últimos `quarters`),
     con las filas de sub-gestores sumadas por título. Algunos gestores informan el valor en miles de dólares: se detecta por el precio mediano
     implícito (`min_median_price`) y se corrige. Archivo: `carteras.csv`.
@@ -454,6 +470,10 @@ se guarda en SQLite (`[etfq] category_ttl_days`). Los nombres de las gestoras so
 «Preferred Stock», «Single Currency» o «Trading--Miscellaneous» (índice del dólar) se descartan antes de bajar precios: no se
 rankean, no influyen en las posiciones ni se cuentan como listados. Los convertibles, los fondos mixtos, las materias primas y los
 ETF sin categoría en Yahoo se mantienen.
+
+**Fallos al consultar la categoría.** Solo se guarda como vacía la categoría que Yahoo contesta que no tiene; una consulta fallida no se
+guarda y vale la categoría vencida, si la hay. Sin ella el ETF queda fuera de esa corrida (podría ser de bonos), con `TOP-GES-002`; la
+referencia libre de riesgo se sigue restando. Si son más del 5 % de los ETFs, `topwx etfq` falla con `TOP-GES-003` y no se publica.
 
 **Score.**
 1. **Momentum:** retorno ajustado por riesgo. Para cada plazo de `[etfq] horizons_months` (3, 6 y 12 meses por defecto):
@@ -646,8 +666,8 @@ Para buscar en el log: `grep TOP-NET backend/log/topwx.log`.
 | `TOP-DAT-007` | Error | La base SQLite es de una versión más nueva del programa | Actualiza el código (git pull) o usa otra base en [data] db_path; no se modifica la base. |
 | `TOP-ETF-005` | Aviso | La referencia libre de riesgo no está disponible | El score se calcula sin restarla (los ETFs casi sin riesgo quedan arriba). Revisa [etfq] risk_free_ticker: debe ser un ETF de las gestoras y tener historia completa. |
 | `TOP-GES-001` | Aviso | Una gestora no devolvió ETFs | Yahoo falló o no conoce ese nombre. Revisa `[etfq] families`: `name` debe ser el `fundFamily` de Yahoo (p. ej. 'iShares'). Las demás gestoras siguen. |
-| `TOP-GES-002` | Aviso | ETFs sin categoría | Yahoo no informó la categoría: esos ETFs se comparan entre sí como 'Sin categoría'. Se reintenta en la próxima corrida. |
-| `TOP-GES-003` | Error | Ningún ETF de las gestoras se pudo rankear | Revisa la conexión y `[etfq] families`; los ETFs nuevos entran cuando acumulan historia para el plazo más largo. |
+| `TOP-GES-002` | Aviso | ETFs sin categoría | Yahoo no contestó la categoría y no había una guardada: esos ETFs quedan fuera de la corrida. Se reintenta en la próxima. |
+| `TOP-GES-003` | Error | Ningún ETF de las gestoras se pudo rankear | Revisa la conexión y `[etfq] families`; los ETFs nuevos entran cuando acumulan historia para el plazo más largo. También si Yahoo no contesta la categoría de más del 5 % de los ETFs: vuelve a correr más tarde. |
 | `TOP-MOM-001` | Error | Sin precios de los ETF que arman los factores del momentum residual | Se necesitan SPY, IWM, IWD, IWF y ^IRX. Suele ser un límite de Yahoo: reintenta más tarde. |
 | `TOP-MOM-002` | Error | Pocos meses de precios para la regresión del momentum residual | La señal necesita `[momentum] regression_months` + 2 cierres de mes. Sube `[momentum] years`. |
 | `TOP-MOM-003` | Error | Muy pocas acciones con señal de momentum | No se guardó el resultado para no reemplazar el anterior con uno incompleto. Suele ser un límite de Yahoo: reintenta más tarde o baja `[momentum] min_coverage`. |
@@ -712,7 +732,7 @@ report, cleanup, pipeline...) está en [`backend/README.md`](backend/README.md).
 |---|---|
 | `mod.rs` | Lee los JSON (`load_inputs`), arma los datos de cada página y los escribe en `frontend/` (`build`); si falta un JSON, la página lo avisa. Escribe los JSON con números `1` y no `1.0` |
 | `shell.rs` | Cáscara común: encabezado, pestañas en ocho grupos (Análisis fundamental, Desviación estándar, ETFs, Acciones por score, Momentum, Panel SP500, Sectores y Visor), Home / About / tema, subtítulo y pie (fecha de generación y aviso de que no es una recomendación de inversión) |
-| `momentum.rs` | Momentum residual (Home): una tabla por cartera (10 y 20 acciones, una debajo de la otra) con cambios, peso por sector y seguimiento; las celdas numéricas llevan su valor crudo para el CSV |
+| `momentum.rs` | Momentum residual: una tabla por cartera (10 y 20 acciones, una debajo de la otra) con cambios, peso por sector y seguimiento; las celdas numéricas llevan su valor crudo para el CSV |
 | `etfq.rs`, `quant.rs` | ETFs por gestora y modelo por score (cómo se calcula, Markowitz y ranking) |
 | `evaluator.rs`, `flows.rs`, `src/xlsx.rs` | Evaluador: listado, ficha de cada empresa (`empresas/<TICKER>.json`), diagramas de flujos (Sankey en SVG) y exportación a Excel |
 | `pages.rs` | About, Sectores (pasa `output/sector.json` como cuerpo) y Desviación estándar (copia `output/desviacion/` a `public/desviacion/` y arma el selector de universos) |
