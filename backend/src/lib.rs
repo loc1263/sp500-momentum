@@ -3,6 +3,7 @@
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-18
 
+pub mod calidad;
 pub mod cleanup;
 pub mod cli;
 pub mod company;

@@ -3,19 +3,21 @@
 //
 // Cada paso es un comando (`topwx <comando>`) que se ejecuta en su propio proceso. Los pasos que no dependen entre sí corren a la vez (hasta
 // `jobs`); la exportación, el sitio y la limpieza esperan a todos los demás. Si un paso obligatorio falla, no se lanzan más y se espera a los
-// que ya corren; los opcionales fallan sin cortar el pipeline.
+// que ya corren; los opcionales fallan sin cortar el pipeline. Al final, los opcionales fallidos y las métricas vacías (calidad.rs) quedan en
+// `avisos.txt`, junto al reporte: el workflow publica igual y termina en rojo.
 // Los parámetros del momentum residual salen de config.toml ([momentum]).
 //
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-18
 
 use std::io::Read;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use crate::config::Config;
-use crate::logx;
+use crate::{calidad, errs, logx};
 
 pub const DEFAULT_JOBS: usize = 4;
 /// Variable que los pasos leen para no escribir el JSON ni el historial: lo hace el paso «export».
@@ -111,6 +113,21 @@ pub fn build_steps(_cfg: &Config, o: &Options, me: &str) -> Vec<Step> {
         }
     }
     steps
+}
+
+/// Un aviso por línea; el archivo no existe si la última corrida no dejó avisos.
+fn avisos_path(cfg: &Config) -> PathBuf {
+    Path::new(&cfg.output.report_json).with_file_name("avisos.txt")
+}
+
+fn guardar_avisos(path: &Path, avisos: &[String]) -> std::io::Result<()> {
+    if avisos.is_empty() {
+        return match std::fs::remove_file(path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        };
+    }
+    std::fs::write(path, avisos.join("\n") + "\n")
 }
 
 struct Outcome {
@@ -230,12 +247,40 @@ pub fn run(cfg: &Config, o: &Options, me: &str) -> i32 {
         .collect();
     logx::table(&["Paso".to_string(), "Estado".to_string(), "Segundos".to_string()], &rows, 2);
     logx::out(&format!("Total: {}", minutes_seconds(start.elapsed())));
+    if !aborted {
+        let mut avisos = vec![];
+        for (s, r) in steps.iter().zip(&results) {
+            match r {
+                Some(r) if r.code != 0 => avisos.push(format!("Falló el paso opcional «{}»", s.name)),
+                Some(_) => avisos.extend(calidad::revisar_paso(s.id, cfg)),
+                None => {}
+            }
+        }
+        for a in &avisos {
+            logx::out(&logx::paint(&errs::PIP_AVISO.msg(a), logx::WARN));
+        }
+        if let Err(e) = guardar_avisos(&avisos_path(cfg), &avisos) {
+            eprintln!("No se pudo escribir {}: {e}", avisos_path(cfg).display());
+            failed = true;
+        }
+    }
     i32::from(failed)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_warnings_file_only_exists_when_there_are_warnings() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("avisos.txt");
+        guardar_avisos(&path, &[]).unwrap();
+        guardar_avisos(&path, &["uno".into(), "dos".into()]).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "uno\ndos\n");
+        guardar_avisos(&path, &[]).unwrap();
+        assert!(!path.exists());
+    }
 
     fn ids(steps: &[Step]) -> Vec<&str> {
         steps.iter().map(|s| s.id).collect()

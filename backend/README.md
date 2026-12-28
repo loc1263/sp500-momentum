@@ -72,6 +72,7 @@ src/history.rs    historial de las carteras de momentum y de ETFs en JSON versio
 src/testutil.rs   datos sintéticos para las pruebas
 src/cleanup.rs    limpieza de caché vencida, precios fuera de la ventana y archivos en desuso
 src/pipeline.rs   el pipeline completo
+src/calidad.rs    control de métricas vacías al final del pipeline
 ```
 
 ## Detalles de diseño

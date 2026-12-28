@@ -110,6 +110,8 @@ Cada paso corre en su propio proceso y, si uno obligatorio falla, no se lanzan m
 Los pasos independientes corren a la vez (`--jobs`, 4 por defecto), cada uno con su propio ritmo hacia Yahoo (≈25 solicitudes por segundo); con 4 a la vez no hubo límites de Yahoo ni con `--no-cache`. Su salida se imprime entera al terminar cada paso. Dependencias: `desviacion` espera a `etfq` (lee su resultado), `evaluator` espera a `quant` (lee su OHLCV) y `export`, `site` y `prune` esperan a todos los demás. El historial y el JSON los escribe solo el paso `export`, para que los pasos paralelos no se pisen.
 El evaluador de empresas es obligatorio porque su página es la portada del sitio. Las excepciones son el visor, el canal de desviación estándar, el Panel SP500 y los sectores, que son pasos **opcionales**: si falla (por ejemplo por un límite de Yahoo) se avisa y el pipeline sigue, así el resto se exporta y se publica igual; el resumen lo marca como «FALLÓ (opcional, se siguió)» y el código de salida no cambia.
 
+Al terminar, `src/calidad.rs` revisa las métricas clave de cada página y avisa (`TOP-PIP-001`) si alguna tiene dato en menos de la mitad de las filas, por ejemplo porque Yahoo dejó de entregar una serie sin dar error. Esos avisos y los pasos opcionales fallidos quedan en `output/avisos.txt`; en GitHub el sitio se publica igual y la corrida termina en rojo.
+
 ### Scripts sueltos
 
 ```
@@ -453,7 +455,7 @@ S&P 500 actual no incluye a las empresas que salieron del índice.
 
 Los ETFs de **iShares, Vanguard, SPDR (State Street), Invesco y
 Schwab** rankeados por momentum **y por calidad** (costo y tamaño), **sin backtest**. Es la primera fase del modelo
-multi-factor de [`docs/modelo-multifactor-etfs.md`](docs/modelo-multifactor-etfs.md): solo TER y AUM. Va sin bonos, preferentes ni divisas.
+multifactor: solo TER y AUM. Va sin bonos, preferentes ni divisas.
 
 ```
 topwx etfq                # corre todo y guarda el resultado (la web lo muestra en «ETFs por gestora»)
@@ -490,7 +492,7 @@ referencia libre de riesgo se sigue restando. Si son más del 5 % de los ETFs, `
    dos usa solo el otro; sin ninguno no tiene score final.
 5. **Final** = `(1 - quality_weight)` × momentum + `quality_weight` × calidad (25 % de calidad por defecto).
 
-Las limitaciones están en [`docs/modelo-multifactor-etfs.md`](docs/modelo-multifactor-etfs.md): la categoría de Yahoo es un dato de hoy,
+Limitaciones: la categoría de Yahoo es un dato de hoy,
 el TER es el último informado y los pesos no están validados (no hay backtest). Un ETF sin historia suficiente para el plazo más largo,
 con huecos o de tipo efectivo no entra (se cuenta en la web). Un aviso `TOP-GES-001` indica que una gestora no devolvió ETFs.
 
@@ -692,6 +694,7 @@ Para buscar en el log: `grep TOP-NET backend/log/topwx.log`.
 | `TOP-PAN-004` | Error | Falta un archivo de una etapa anterior del Panel SP500 | Corre antes las etapas que lo generan: `topwx panel precios sec` (o sin etapas, para correr todas). |
 | `TOP-PAN-005` | Aviso | No se pudo leer el 13F de un gestor | Se omite ese trimestre o gestor; el resto de las carteras se publica igual. |
 | `TOP-PAN-006` | Aviso | Dato del Panel SP500 a revisar | No se alteró ni se rellenó: el campo queda vacío o el símbolo fuera del cálculo, y el motivo está en el log. |
+| `TOP-PIP-001` | Aviso | Falló un paso opcional o una métrica quedó casi vacía | El sitio se publica igual, pero en GitHub la corrida termina en rojo para que se note. Si una métrica quedó vacía, revisa si la fuente cambió; si falló un paso, su error está más arriba en el log. |
 | `TOP-SEC-003` | Error | No se pudo calcular la señal o el seguimiento de sectores | Faltan datos: la señal necesita `[sector] lookback` + 2 meses cerrados y el seguimiento 55 sesiones. Sube `[sector] years` o reintenta más tarde. |
 
 ## Estructura y desarrollo
@@ -726,54 +729,8 @@ frontend/             # app Lit (esbuild) del sitio; public/data y el resto de p
 El detalle de los módulos de `backend/src/` (config, db, repo, yahoo, market, momentum, etf, etfq, quant,
 report, cleanup, pipeline...) está en [`backend/README.md`](backend/README.md).
 
-**Sitio: datos (`backend/src/site/`)**
-
-| Archivo | Responsabilidad |
-|---|---|
-| `mod.rs` | Lee los JSON (`load_inputs`), arma los datos de cada página y los escribe en `frontend/` (`build`); si falta un JSON, la página lo avisa. Escribe los JSON con números `1` y no `1.0` |
-| `shell.rs` | Cáscara común: encabezado, pestañas en ocho grupos (Análisis fundamental, Desviación estándar, ETFs, Acciones por score, Momentum, Panel SP500, Sectores y Visor), Home / About / tema, subtítulo y pie (fecha de generación y aviso de que no es una recomendación de inversión) |
-| `momentum.rs` | Momentum residual: una tabla por cartera (10 y 20 acciones, una debajo de la otra) con cambios, peso por sector y seguimiento; las celdas numéricas llevan su valor crudo para el CSV |
-| `etfq.rs`, `quant.rs` | ETFs por gestora y modelo por score (cómo se calcula, Markowitz y ranking) |
-| `evaluator.rs`, `flows.rs`, `src/xlsx.rs` | Evaluador: listado, ficha de cada empresa (`empresas/<TICKER>.json`), diagramas de flujos (Sankey en SVG) y exportación a Excel |
-| `pages.rs` | About, Sectores (pasa `output/sector.json` como cuerpo) y Desviación estándar (copia `output/desviacion/` a `public/desviacion/` y arma el selector de universos) |
-| `panel.rs` | Panel SP500: lee `output/panel/web/`, arma el cuerpo de cada página, la ficha de cada empresa (con medianas del sector, comparables y gestores) y la cartera de cada gestor en `public/panel/` |
-| `table.rs` | Piezas comunes de las tablas (encabezados, filas, celdas) y las filas de las tablas grandes, que van a `public/tablas/<nombre>.json` (claves cortas que lee `table.js`) |
-| `visor.rs` | Visor: la página lleva solo pestañas y encabezados; cada sección va a `public/visor/<sección>.json` con las celdas ya formateadas y los valores crudos para filtrar, ordenar y descargar CSV |
-| `fmt.rs` | Formato es-AR (porcentajes, dinero, miles) |
-
-**Sitio: armado (`backend/src/web/`)**
-
-| Archivo | Responsabilidad |
-|---|---|
-| `mod.rs` | Compila `src/` con esbuild, copia `public/`, inyecta la CSP, deja una copia de `index.html` por página y `404.html` en `frontend/dist`, y lo sirve con `--servir` |
-| `esbuild.rs` | Obtiene el ejecutable de esbuild (variable `ESBUILD` o descarga a `frontend/.esbuild/` con verificación SHA-512) |
-| `pruebas.rs`, `pruebas.html`, `marco.html` | `--probar`: compila las pruebas, las sirve en un puerto local, abre Chrome sin ventana (variable `CHROME` para otro navegador) y recibe los resultados |
-
-**Sitio: presentación (`frontend/`, Lit + esbuild)**
-
-| Ruta | Responsabilidad |
-|---|---|
-| `index.html` | Plantilla de la página: metas, icono y script de tema |
-| `vendor/` | Lit e Inter incluidos en el repositorio (versiones en `vendor/README.md`) |
-| `src/main.js`, `app.js`, `rutas.js`, `pages.js` | Arranque, raíz, vista de cada ruta `.html` (carga diferida) y lista de páginas |
-| `src/components/AppShell.js`, `Buscador.js` | Cáscara común de todas las páginas y búsqueda global |
-| `src/views/*.js` | Una vista por página |
-| `src/components/` | Tablas (`DataTable`, `celdas`) y piezas sin estado como funciones de plantilla (`basicos.js`: estados de página, paginador, ayudas, migas y secciones) |
-| `src/controllers/` | Controladores de Lit: `Pagina` (JSON de página), `Detalle` (archivo según el hash), `ParamUrl` (estado en la dirección) y `ColumnasEstables` (el ancho de cada columna solo crece, así no se corren al paginar o filtrar) |
-| `src/lib/base.js`, `elemento.js`, `estado.js`, `router.js`, `tema.js` | Base de los componentes (Lit sin shadow DOM: los estilos son globales), estado compartido, router sobre la History API y tema claro / oscuro |
-| `src/lib/desviacion.js` | Desviación estándar: baja el universo elegido, arma resumen, señales y ranking, y dibuja en SVG el canal de 10, 5, 3 y 1 año de cada instrumento |
-| `src/lib/sector.js` | Sectores (con `SectorView.js`): filas de cada gráfico, fechas y SVG de barras horizontales con marcas de hace 5 y 20 días y línea del SPY |
-| `src/lib/panel.js`, `panel-graficos.js` | Panel SP500: formatos es-AR, columnas de las tablas, orden, CSV y descripción de cada gráfico (formato de `grafico.js`, con los colores del tema) |
-| `src/lib/grafico.js`, `src/components/GraficoSvg.js` | Gráficos en SVG sin bibliotecas: escalas, ejes y formas (puntos, series, barras, calor); el componente los ajusta al ancho, apaga series desde la leyenda y muestra los datos con el puntero, el dedo o las flechas |
-| `src/components/PanelTable.js` | Panel SP500: tabla ordenable, con paginación opcional y descarga a CSV |
-| `src/views/Panel*View.js` | Panel SP500: Resumen, Screening, Riesgo, Empresas, Ficha (`panel-ficha.html#AAPL`), Carteras y Cartera de un gestor (`panel-cartera.html#slug`) |
-| `src/lib/csv.js` | CSV de una tabla de `data/<página>.json` (valor crudo de cada celda, con BOM); lo usa el botón «Descargar CSV» de cada cartera |
-| `src/lib/table.js` | Lógica pura de las tablas: filtros, búsqueda, orden y paginación. Las tablas grandes (Modelo por score, ETFs por gestora y Evaluador) bajan sus filas de `tablas/<nombre>.json` y pintan solo la página actual; las chicas (Momentum) llevan las filas en `data/<página>.json` |
-| `src/lib/visor.js` | Visor (con `VisorView.js`): baja `visor/<sección>.json` al abrir cada pestaña, filtra, ordena y pinta solo las 12 filas de la página actual |
-| `src/lib/empresa.js`, `fetch-json.js` | Clave de la ficha según el hash y descarga de JSON con caché (la ficha incluye los diagramas de flujos) |
-| `src/lib/hint-pop.js`, `bunny.js`, `links.js` | Globo de ayuda táctil, conejito del pie y navegación SPA con los enlaces que arma el backend |
-| `src/styles/site.css` | Estilos, temas y reglas para móvil (≤ 640 px) |
-| `src/**/*.test.js`, `src/pruebas.js` | Pruebas de lógica, componentes y vistas, y el corredor propio que las ejecuta en el navegador (`topwx web --probar`); no se publican |
+El sitio tiene tres partes: los datos (`backend/src/site/`), el armado (`backend/src/web/`) y la presentación (`frontend/`, descrita en
+[`frontend/README.md`](frontend/README.md)). Cada archivo explica su propósito en el encabezado.
 
 **Estabilidad del diseño.** Para que nada salte mientras cargan los datos (layout shift): `html` reserva el espacio de la barra de scroll (`scrollbar-gutter: stable`); `.page` ocupa al menos el alto de la pantalla y el pie queda al fondo; la cáscara y el detalle de Desviación reservan su alto antes de que lleguen los datos; el encabezado de una tabla permanece oculto (`thead.sin-datos`, mantiene su espacio) hasta que la tabla tiene datos; y la primera celda de una fila lleva siempre un borde derecho transparente que el hover solo colorea. Al agregar una vista que carga datos tarde, reservar su alto o su ancho de la misma forma.
 
@@ -781,7 +738,7 @@ El sitio está pensado para PC y smartphones: en móvil las pestañas se acomoda
 
 Los tests del backend están junto al código (`#[cfg(test)]` en cada módulo) y generan los datos con JSON de ejemplo.
 
-**Agregar algo nuevo.** Un comando: su nombre en `NAMES` y su `run_x` en `backend/src/commands.rs`. Una página del sitio: un módulo en `src/site/` que arma los datos, su paso en `build` (`mod.rs`) y, si lleva pestaña, una entrada en `TABS` (`shell.rs`); las tablas reutilizan `table.rs` y `frontend/src/lib/table.js`.
+**Agregar algo nuevo.** Un comando: su nombre en `NAMES` y su `run_x` en `backend/src/commands.rs`. Una página del sitio: un módulo en `src/site/` que arma los datos, su paso en `build` (`mod.rs`) y, si lleva pestaña, una entrada en `TABS` (`shell.rs`, de donde salen el menú, el inicio y las secciones de About) y su nombre en `pages.js` y `rutas.js`; las tablas reutilizan `table.rs` y `frontend/src/lib/table.js`.
 
 **Tests.** Backend: un archivo de tests por paquete; no usan red (Yahoo se simula con un servidor local) y los datos son
 sintéticos. Los indicadores técnicos, Ledoit-Wolf y Markowitz se comparan contra valores de referencia calculados con herramientas externas.
@@ -806,7 +763,7 @@ push a `main`:
 3. Corre las pruebas del sitio (`topwx web --probar`, con el Chrome de la máquina de GitHub), lo arma con `topwx web` (subruta `SITE_BASE` según el nombre del repositorio) y publica `frontend/dist` en GitHub Pages.
 
 El paso del pipeline recibe el secreto `SEC_USER_AGENT` («Nombre correo@dominio.com», Settings > Secrets and variables > Actions). El Panel SP500 es un paso opcional: si el secreto falta o la SEC o Yahoo fallan, ese paso avisa (`TOP-PAN-001` o `TOP-PAN-003`) y el
-resto del sitio se publica igual, con las páginas del panel indicando qué comando correr. El panel agrega unos 2 minutos a la corrida.
+resto del sitio se publica igual, con las páginas del panel indicando qué comando correr; la corrida termina en rojo (job `avisos`). El panel agrega unos 2 minutos a la corrida.
 
 Requiere activar Settings > Pages > Source = **GitHub Actions**. Si el caché se pierde (GitHub lo borra tras 7 días sin
 uso), la siguiente ejecución vuelve a bajar los precios (varios minutos) y restaura el historial desde el JSON. Si el

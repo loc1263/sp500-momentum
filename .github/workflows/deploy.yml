@@ -4,7 +4,7 @@ name: Actualizar datos y publicar
 # datos que deja topwx site.
 # Requiere: Settings > Pages > Source = "GitHub Actions".
 # El Panel SP500 usa además el secret SEC_USER_AGENT (Settings > Secrets and variables > Actions), con el formato "Nombre correo@dominio": la SEC
-# exige identificarse. Sin él, el paso del panel avisa y se omite, y el resto del sitio se publica igual.
+# exige identificarse. Sin él, el paso del panel falla, el resto del sitio se publica igual y la corrida termina en rojo (job «avisos»).
 on:
   schedule:
     - cron: "0 20 * * 1-5" # lunes a viernes a las 20:00 de Nueva York, después del cierre
@@ -26,6 +26,7 @@ jobs:
       contents: read
     outputs:
       historial: ${{ steps.historial.outputs.cambio }}
+      avisos: ${{ steps.avisos.outputs.lista }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -64,6 +65,17 @@ jobs:
         run: |
           cargo build --release --locked
           ./target/release/topwx pipeline
+
+      - name: Leer los avisos del pipeline
+        id: avisos
+        run: |
+          if [ -s backend/output/avisos.txt ]; then
+            {
+              echo "lista<<FIN_AVISOS"
+              cat backend/output/avisos.txt
+              echo "FIN_AVISOS"
+            } >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Detectar cambios en el historial
         id: historial
@@ -145,3 +157,18 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+
+  # El sitio ya se publicó: este job solo deja la corrida en rojo para que GitHub avise de un paso opcional fallido o de datos vacíos.
+  avisos:
+    needs: [build, deploy]
+    if: ${{ !cancelled() && needs.build.outputs.avisos != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Avisos del pipeline
+        env:
+          AVISOS: ${{ needs.build.outputs.avisos }}
+        run: |
+          while IFS= read -r aviso; do echo "::error::$aviso"; done <<< "$AVISOS"
+          exit 1

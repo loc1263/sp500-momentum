@@ -125,6 +125,9 @@ codes! {
         "Se omite ese trimestre o gestor; el resto de las carteras se publica igual.");
     PAN_DATO = ("TOP-PAN-006", "warning", "Dato del Panel SP500 a revisar",
         "No se alteró ni se rellenó: el campo queda vacío o el símbolo fuera del cálculo, y el motivo está en el log.");
+
+    PIP_AVISO = ("TOP-PIP-001", "warning", "Falló un paso opcional o una métrica quedó casi vacía",
+        "El sitio se publica igual, pero en GitHub la corrida termina en rojo para que se note. Si una métrica quedó vacía, revisa si la fuente cambió; si falló un paso, su error está más arriba en el log.");
 }
 
 #[cfg(test)]
