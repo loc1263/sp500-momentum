@@ -134,6 +134,11 @@ impl Fila {
     }
 }
 
+/// Tasa anual compuesta (%) de la pendiente `b` de una regresión de ln(precio); nunca baja de -100 %. Sumar 0 evita un «-0,0».
+fn pendiente_anual(b: f64) -> f64 {
+    redondear((b * 252.0).exp_m1() * 100.0, 1) + 0.0
+}
+
 fn redondear(v: f64, dec: i32) -> f64 {
     let p = 10f64.powi(dec);
     (v * p).round() / p
@@ -157,11 +162,12 @@ pub fn calcular(e: &Empresa, fechas: &[String], px: &[f64], n: usize) -> (Fila, 
         let m = len.min(n);
         let (a, b, sd) = regresion(&y[n - m..]);
         let mid = a + b * (m - 1) as f64;
-        (m, a, b, sd, mid, (last - mid) / sd)
+        (m, a, b, sd, mid, (last - mid) / sd, pendiente_anual(regresion(&ly[n - m..]).1))
     };
-    let (m5, a5, b5, sd5, mid5, z5) = ventana(SESIONES_CORTO);
-    let (m3y, a3, b3, sd3, mid3, z3) = ventana(SESIONES3);
-    let (m1y, a1, b1, sd1, mid1, z1) = ventana(SESIONES1);
+    let (m5, a5, b5, sd5, mid5, z5, pend5) = ventana(SESIONES_CORTO);
+    let (m3y, a3, b3, sd3, mid3, z3, pend3) = ventana(SESIONES3);
+    let (m1y, a1, b1, sd1, mid1, z1, pend1) = ventana(SESIONES1);
+    let pend = pendiente_anual(lb);
 
     let f = Fila {
         rank: 0,
@@ -182,20 +188,20 @@ pub fn calcular(e: &Empresa, fechas: &[String], px: &[f64], n: usize) -> (Fila, 
         banda5: banda(z5).into(),
         m3_5: redondear(mid5 - 3.0 * sd5, 2),
         m4_5: redondear(mid5 - 4.0 * sd5, 2),
-        slope5_yr_pct: redondear(b5 * 252.0 / mid5 * 100.0, 1),
+        slope5_yr_pct: pend5,
         z3: redondear(z3, 2),
         banda3: banda(z3).into(),
         m3_3: redondear(mid3 - 3.0 * sd3, 2),
         m4_3: redondear(mid3 - 4.0 * sd3, 2),
-        slope3_yr_pct: redondear(b3 * 252.0 / mid3 * 100.0, 1),
+        slope3_yr_pct: pend3,
         z1: redondear(z1, 2),
         banda1: banda(z1).into(),
         m3_1: redondear(mid1 - 3.0 * sd1, 2),
         m4_1: redondear(mid1 - 4.0 * sd1, 2),
-        slope1_yr_pct: redondear(b1 * 252.0 / mid1 * 100.0, 1),
+        slope1_yr_pct: pend1,
         z_log: redondear(zl, 2),
-        slope_yr_pct: redondear(b * 252.0 / mid * 100.0, 1),
-        bajista: b < 0.0,
+        slope_yr_pct: pend,
+        bajista: pend < 0.0,
         sesiones: n,
         historia_corta: n < SESIONES_LARGO,
     };
@@ -268,6 +274,32 @@ mod tests {
         assert_eq!((s.d.len(), s.c.len(), s.s5, s.s3, s.s1), (s.x.len(), s.x.len(), 0, 50, 550));
         assert!(f.slope_yr_pct > 5.0 && f.z_log.abs() < 3.0);
         assert!(f.dist_m3_pct.is_some_and(|d| d < 0.0));
+    }
+
+    #[test]
+    fn slopes_are_the_compound_annual_rate_of_each_window() {
+        for g in [1.001f64, 0.99] {
+            let px: Vec<f64> = (0..2600).map(|i| 100.0 * g.powi(i) * (1.0 + 1e-6 * f64::from(i % 2))).collect();
+            let (f, _) = calcular(&emp(1e9), &fechas(2600), &px, 2500);
+            let tasa = (g.powi(252) - 1.0) * 100.0;
+            for p in [f.slope_yr_pct, f.slope5_yr_pct, f.slope3_yr_pct, f.slope1_yr_pct] {
+                assert!((p - tasa).abs() < 0.1 && p > -100.0, "{g}: {p} {tasa}");
+            }
+            assert_eq!(f.bajista, g < 1.0);
+        }
+    }
+
+    #[test]
+    fn the_bearish_mark_follows_the_shown_slope_not_the_drawn_line() {
+        // La recta lineal sube (media final 100,5 contra 100) y la logarítmica baja por los precios cercanos a 1.
+        let px: Vec<f64> = (0..600).map(|i| if i < 300 { 100.0 } else if i % 2 == 0 { 1.0 } else { 200.0 }).collect();
+        let (f, s) = calcular(&emp(1e9), &fechas(600), &px, 600);
+        assert!(s.b > 0.0 && f.slope_yr_pct < 0.0 && f.bajista);
+    }
+
+    #[test]
+    fn a_slope_that_rounds_to_zero_is_neither_negative_nor_bearish() {
+        assert_eq!(pendiente_anual(-1e-7).to_bits(), 0.0f64.to_bits());
     }
 
     #[test]

@@ -27,6 +27,8 @@ use crate::pricecache::Cache;
 use crate::{dateutil, db, errs, etf, logx, repo};
 
 pub const NO_CATEGORY: &str = "Sin categoría";
+/// Parte de los fondos sin categoría consultable a partir de la cual no se publica: es preferible conservar el sitio anterior.
+const MAX_UNKNOWN_SHARE: f64 = 0.05;
 
 /// Categorías de Yahoo que no se siguen: renta fija, preferentes y divisas. «Target Maturity» son los bonos con vencimiento
 /// (iBonds, BulletShares), no los fondos «Target-Date»; «Trading--Miscellaneous» son los del índice del dólar. La igualdad exacta
@@ -35,11 +37,12 @@ pub fn categoria_excluida(categoria: &str) -> bool {
     ["Bond", "Government", "Muni"].iter().any(|p| categoria.contains(p)) || matches!(categoria, "Bank Loan" | "Target Maturity" | "Preferred Stock" | "Single Currency" | "Trading--Miscellaneous")
 }
 
-/// Quita los ETF de categorías excluidas de `funds` y de los conteos por gestora; devuelve sus tickers.
-fn drop_excluded(funds: &mut Vec<Fund>, listed: &mut HashMap<String, usize>, categories: &HashMap<String, String>) -> HashSet<String> {
+/// Quita de `funds` y de los conteos por gestora los ETF de categorías excluidas y los de categoría desconocida (podrían ser de
+/// bonos); devuelve sus tickers.
+fn drop_excluded(funds: &mut Vec<Fund>, listed: &mut HashMap<String, usize>, categories: &HashMap<String, String>, unknown: &HashSet<String>) -> HashSet<String> {
     let mut omitted = HashSet::new();
     funds.retain(|f| {
-        let out = categories.get(&f.ticker).is_some_and(|c| categoria_excluida(c));
+        let out = unknown.contains(&f.ticker) || categories.get(&f.ticker).is_some_and(|c| categoria_excluida(c));
         if out {
             if let Some(n) = listed.get_mut(&f.issuer) {
                 *n -= 1;
@@ -138,13 +141,14 @@ pub async fn load_funds(y: &Client, families: &[Family]) -> (Vec<Fund>, HashMap<
     (funds, listed)
 }
 
-pub async fn fetch_categories(y: &Client, tickers: &[String], workers: usize) -> HashMap<String, String> {
+/// Categoría de cada ticker, en el mismo orden: vacía si Yahoo contesta que no la tiene y `None` si la consulta falló.
+pub async fn fetch_categories(y: &Client, tickers: &[String], workers: usize) -> Vec<Option<String>> {
     let res = parallel_map(tickers.to_vec(), workers, |t| async move {
         let info = y.info(&t, &InfoOptions::default()).await?;
         Ok::<_, rohoo::Error>(info.get("category").map(as_string).unwrap_or_default().trim().to_string())
     })
     .await;
-    tickers.iter().zip(res).filter_map(|(t, r)| r.ok().filter(|c| !c.is_empty()).map(|c| (t.clone(), c))).collect()
+    res.into_iter().map(|r| r.map_or_else(|e| e.is_not_found().then(String::new), Some)).collect()
 }
 
 #[derive(Debug, Default)]
@@ -166,9 +170,10 @@ pub async fn run(cfg: &Config, y: Client, opt: Options) -> Result<()> {
 
     let mut d = db::open(Path::new(&cfg.data.db_path))?;
     let all: Vec<String> = funds.iter().map(|f| f.ticker.clone()).collect();
-    let categories = resolve_categories(&mut d, &y, &all, q.category_ttl_days, cfg.data.shares_workers as usize).await?;
-    let omitted = drop_excluded(&mut funds, &mut listed, &categories);
-    log::info!("ETFs por gestora: {} ETFs de bonos, preferentes o divisas omitidos, quedan {}", omitted.len(), funds.len());
+    let (categories, unknown) = resolve_categories(&mut d, &y, &all, q.category_ttl_days, cfg.data.shares_workers as usize).await?;
+    check_unknown(unknown.len(), all.len())?;
+    let omitted = drop_excluded(&mut funds, &mut listed, &categories, &unknown);
+    log::info!("ETFs por gestora: {} ETFs de bonos, preferentes o divisas omitidos, quedan {}", omitted.len() - unknown.len(), funds.len());
 
     let risk_free = q.risk_free_ticker.to_uppercase();
     let hidden_risk_free = omitted.contains(&risk_free);
@@ -250,7 +255,43 @@ async fn recent_prices(cfg: &Config, y: &Client, dl: &Downloader, tickers: &[Str
     Ok(Prices::from_rows(&rows))
 }
 
-async fn resolve_categories(d: &mut Connection, y: &Client, tickers: &[String], ttl_days: i64, workers: usize) -> Result<HashMap<String, String>> {
+/// Une las respuestas de Yahoo para `todo` con lo guardado y devuelve qué guardar y qué tickers quedan sin categoría conocida.
+/// Una consulta fallida no se guarda. Sin respuesta útil vale la categoría vencida; una vacía vencida no, porque pudo ser un fallo.
+fn merge_categories(todo: &[String], answers: Vec<Option<String>>, saved: &HashMap<String, (String, String)>, out: &mut HashMap<String, String>) -> (HashMap<String, String>, HashSet<String>) {
+    let (mut to_save, mut unknown) = (HashMap::new(), HashSet::new());
+    for (t, answer) in todo.iter().zip(answers) {
+        let previous = saved.get(t).map(|(c, _)| c).filter(|c| !c.is_empty());
+        match (answer, previous) {
+            (Some(c), _) if !c.is_empty() => {
+                out.insert(t.clone(), c.clone());
+                to_save.insert(t.clone(), c);
+            }
+            (_, Some(c)) => {
+                out.insert(t.clone(), c.clone());
+            }
+            (Some(empty), None) => {
+                to_save.insert(t.clone(), empty);
+            }
+            (None, None) => {
+                unknown.insert(t.clone());
+            }
+        }
+    }
+    (to_save, unknown)
+}
+
+fn check_unknown(unknown: usize, total: usize) -> Result<()> {
+    if unknown as f64 > MAX_UNKNOWN_SHARE * total as f64 {
+        return Err(errs::GES_EMPTY.error(format!(
+            "Yahoo no contestó la categoría de {unknown} de {total} ETFs (máximo {:.0}%): no se publica para no mezclar bonos; vuelve a correr más tarde.",
+            MAX_UNKNOWN_SHARE * 100.0
+        )));
+    }
+    Ok(())
+}
+
+/// Categorías conocidas de `tickers` y los que quedan sin conocer porque Yahoo no contestó.
+async fn resolve_categories(d: &mut Connection, y: &Client, tickers: &[String], ttl_days: i64, workers: usize) -> Result<(HashMap<String, String>, HashSet<String>)> {
     let saved = repo::etfq_categories(d)?;
     let oldest = dateutil::today() - Duration::days(ttl_days);
     let (mut out, mut todo, mut no_category) = (HashMap::new(), Vec::new(), 0);
@@ -271,28 +312,21 @@ async fn resolve_categories(d: &mut Connection, y: &Client, tickers: &[String], 
     if no_category > 0 {
         log::debug!("ETFs por gestora: {no_category} ETFs sin categoría en Yahoo (consultados hace menos de {ttl_days} días)");
     }
+    let mut unknown = HashSet::new();
     if !todo.is_empty() {
-        let fresh = fetch_categories(y, &todo, workers).await;
-        let mut to_save = fresh.clone();
-        let mut missing = Vec::new();
-        for t in &todo {
-            if let Some(c) = fresh.get(t) {
-                out.insert(t.clone(), c.clone());
-            } else if let Some((c, _)) = saved.get(t).filter(|(c, _)| !c.is_empty()) {
-                out.insert(t.clone(), c.clone());
-            } else {
-                missing.push(t.clone());
-                to_save.insert(t.clone(), String::new());
-            }
-        }
+        let answers = fetch_categories(y, &todo, workers).await;
+        let (to_save, failed) = merge_categories(&todo, answers, &saved, &mut out);
         repo::save_etfq_categories(d, &to_save)?;
-        if !missing.is_empty() {
-            let first: Vec<&str> = missing.iter().take(15).map(String::as_str).collect();
-            log::warn!("{}", errs::GES_NO_CATEGORY.msg(format!("{} ETFs sin categoría: {}", missing.len(), first.join(", "))));
+        log::info!("ETFs por gestora: categoría de {} ETFs consultada ({} ya estaban guardadas)", todo.len(), tickers.len() - todo.len());
+        if !failed.is_empty() {
+            let mut first: Vec<&str> = failed.iter().map(String::as_str).collect();
+            first.sort_unstable();
+            first.truncate(15);
+            log::warn!("{}", errs::GES_NO_CATEGORY.msg(format!("{} ETFs quedan fuera de esta corrida porque Yahoo no contestó su categoría: {}", failed.len(), first.join(", "))));
         }
-        log::info!("ETFs por gestora: categoría de {} ETFs descargada ({} ya estaban guardadas)", fresh.len(), tickers.len() - todo.len());
+        unknown = failed;
     }
-    Ok(out)
+    Ok((out, unknown))
 }
 
 fn trim(v: f64) -> String {
@@ -371,10 +405,41 @@ mod tests {
         let mut funds = vec![fund("SPY", "SPDR"), fund("BND", "Vanguard"), fund("NEW", "Vanguard")];
         let mut listed = HashMap::from([("SPDR".to_string(), 1), ("Vanguard".to_string(), 2)]);
         let categories = HashMap::from([("SPY".to_string(), "Large Blend".to_string()), ("BND".to_string(), "Intermediate Core Bond".to_string())]);
-        let omitted = drop_excluded(&mut funds, &mut listed, &categories);
+        let omitted = drop_excluded(&mut funds, &mut listed, &categories, &HashSet::new());
         assert_eq!(omitted, HashSet::from(["BND".to_string()]));
         assert_eq!(funds.iter().map(|f| f.ticker.as_str()).collect::<Vec<_>>(), ["SPY", "NEW"]);
         assert_eq!((listed["SPDR"], listed["Vanguard"]), (1, 1));
+    }
+
+    #[test]
+    fn a_failed_query_is_not_stored_as_an_empty_category() {
+        let todo: Vec<String> = ["NEW", "EMPTY", "FAIL", "STALE", "STALE_EMPTY", "OLD_EMPTY"].map(String::from).to_vec();
+        let old = |c: &str| (c.to_string(), "2020-01-01".to_string());
+        let saved = HashMap::from([("STALE".to_string(), old("Corporate Bond")), ("STALE_EMPTY".to_string(), old("Large Blend")), ("OLD_EMPTY".to_string(), old(""))]);
+        let answers = vec![Some("Large Blend".into()), Some(String::new()), None, None, Some(String::new()), None];
+        let mut out = HashMap::new();
+        let (to_save, unknown) = merge_categories(&todo, answers, &saved, &mut out);
+        assert_eq!(to_save, HashMap::from([("NEW".to_string(), "Large Blend".to_string()), ("EMPTY".to_string(), String::new())]));
+        assert_eq!(unknown, HashSet::from(["FAIL".to_string(), "OLD_EMPTY".to_string()]));
+        assert_eq!((out["NEW"].as_str(), out["STALE"].as_str(), out["STALE_EMPTY"].as_str(), out.len()), ("Large Blend", "Corporate Bond", "Large Blend", 3));
+    }
+
+    #[test]
+    fn too_many_unknown_categories_stop_the_run() {
+        assert!(check_unknown(0, 0).is_ok());
+        assert!(check_unknown(5, 100).is_ok());
+        assert!(check_unknown(6, 100).unwrap_err().to_string().starts_with("TOP-GES-003"));
+    }
+
+    #[test]
+    fn unknown_funds_are_left_out_including_the_risk_free() {
+        let fund = |t: &str| Fund { ticker: t.into(), name: t.into(), issuer: "Vanguard".into(), ter: None, aum: None };
+        let mut funds = vec![fund("SPY"), fund("VUSB"), fund("FAIL")];
+        let mut listed = HashMap::from([("Vanguard".to_string(), 3)]);
+        let omitted = drop_excluded(&mut funds, &mut listed, &HashMap::new(), &HashSet::from(["VUSB".to_string(), "FAIL".to_string()]));
+        // Estar en `omitted` es lo que hace que `run` la siga pidiendo como referencia y la oculte.
+        assert!(omitted.contains("VUSB"));
+        assert_eq!((funds.len(), listed["Vanguard"]), (1, 1));
     }
 
     #[test]

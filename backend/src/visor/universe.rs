@@ -71,7 +71,15 @@ async fn screen(y: &Client, q: Query, quote_type: &str, sort_field: &str, limit:
 }
 
 pub async fn stock_universe(y: &Client, cap_min: f64) -> rohoo::Result<(HashMap<String, Static>, Vec<String>)> {
-    screen(y, and([eq("region", "us"), gt("intradaymarketcap", cap_min)]), "EQUITY", "intradaymarketcap", 0).await
+    let (statics, mut order) = screen(y, and([eq("region", "us"), gt("intradaymarketcap", cap_min)]), "EQUITY", "intradaymarketcap", 0).await?;
+    order.retain(|t| !is_preferred(t));
+    Ok((statics, order))
+}
+
+/// Tickers de acciones preferentes (WFC-PC, PCG-PI): no son la empresa común y repiten su historia. BRK-B o BF-B son comunes.
+fn is_preferred(ticker: &str) -> bool {
+    static PREFERRED: OnceLock<Regex> = OnceLock::new();
+    PREFERRED.get_or_init(|| Regex::new(r"-P[A-Z]?$").expect("regex")).is_match(ticker)
 }
 
 pub async fn etf_universe(y: &Client, top: usize, aum_min: f64) -> rohoo::Result<(HashMap<String, Static>, Vec<String>)> {
@@ -151,11 +159,8 @@ fn save_founded_cache(path: &str, cache: &BTreeMap<String, i64>) -> Result<()> {
 }
 
 fn filter_veterans(statics: HashMap<String, Static>, order: Vec<String>, years: i32, now: NaiveDate) -> (HashMap<String, Static>, Vec<String>) {
-    static PREFERRED: OnceLock<Regex> = OnceLock::new();
-    // Tickers de acciones preferentes (WFC-PC, PCG-PI): no son la empresa común y repiten su historia.
-    let preferred = PREFERRED.get_or_init(|| Regex::new(r"-P[A-Z]?$").expect("regex"));
     let limit = now.year() as i64 - years as i64;
-    let out: Vec<String> = order.into_iter().filter(|t| !preferred.is_match(t) && statics.get(t).is_some_and(|s| s.founded > 0 && s.founded <= limit)).collect();
+    let out: Vec<String> = order.into_iter().filter(|t| !is_preferred(t) && statics.get(t).is_some_and(|s| s.founded > 0 && s.founded <= limit)).collect();
     let kept: HashMap<String, Static> = out.iter().map(|t| (t.clone(), statics[t].clone())).collect();
     (kept, out)
 }
@@ -244,6 +249,12 @@ mod tests {
         for (n, c) in [("SPDR S&P 500 ETF Trust", "Large Blend"), ("Vanguard Short-Term Bond ETF", "Short-Term Bond"), ("PIMCO Ultra-Short Income ETF", "Ultrashort Bond")] {
             assert!(!is_leveraged(n, c), "{n}");
         }
+    }
+
+    #[test]
+    fn preferred_classes_are_told_apart_from_common_ones() {
+        assert!(["WFC-PC", "PCG-PI", "ABC-P"].iter().all(|t| is_preferred(t)));
+        assert!(!["WFC", "BRK-B", "BF-B", "HEI-A", "PG", "SPG"].iter().any(|t| is_preferred(t)));
     }
 
     #[test]

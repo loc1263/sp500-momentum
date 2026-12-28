@@ -65,7 +65,7 @@ codes! {
     GES_NO_FAMILY = ("TOP-GES-001", "warning", "Una gestora no devolvió ETFs",
         "Yahoo falló o no conoce ese nombre. Revisa [etfq] families: name debe ser el fundFamily de Yahoo (p. ej. 'iShares'). Las demás gestoras siguen.");
     GES_NO_CATEGORY = ("TOP-GES-002", "warning", "ETFs sin categoría",
-        "Yahoo no informó la categoría: esos ETFs se comparan entre sí como 'Sin categoría'. Se reintenta en la próxima corrida.");
+        "Yahoo no contestó la categoría y no había una guardada: esos ETFs quedan fuera de la corrida. Se reintenta en la próxima.");
     GES_EMPTY = ("TOP-GES-003", "error", "Ningún ETF de las gestoras se pudo rankear",
         "Revisa la conexión y [etfq] families; los ETFs nuevos entran cuando acumulan historia para el plazo más largo.");
 
