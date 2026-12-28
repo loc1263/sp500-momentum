@@ -7,7 +7,7 @@ estático; los datos de Yahoo Finance salen de [rohoo](https://github.com/loc126
 
 - [Rust](https://www.rust-lang.org/tools/install) 1.88 o superior (SQLite viene incluido: `rusqlite` con la biblioteca compilada dentro).
 - Conexión a internet para las descargas.
-- Para el Panel SP500 y el grafo, el contacto que exige la SEC («Nombre correo@dominio.com»): en `[panel.sec] user_agent` de `backend/config.local.toml` (no se versiona) o en la variable `SEC_USER_AGENT`, que manda sobre el archivo.
+- Para el Panel SP500, el contacto que exige la SEC («Nombre correo@dominio.com»): en `[panel.sec] user_agent` de `backend/config.local.toml` (no se versiona) o en la variable `SEC_USER_AGENT`, que manda sobre el archivo.
 
 ## Cómo ejecutarlo
 
@@ -34,11 +34,9 @@ o sin compilar aparte: `cargo run --release -- pipeline`.
 | `topwx export` | |
 | `topwx site` | `[--out ../frontend] [--visor ...] [--report ...] [--evaluator ...] [--desviacion ...] [--sector ...] [--panel ...]` |
 | `topwx web` | `[--dir ../frontend] [--base <subruta>] [--servir] [--puerto 4173] [--probar]` |
-| `topwx grafo` | `[actualizar \| extraer <10k\|13f\|8k> [TICKER ...] \| calidad [fuente] \| unir] [--dir ../tools/grafo] [--salida ...]` |
 | `topwx prune` | |
 
-Todos aceptan `--config otro.toml` y `--help`. `--tests` corre `cargo test` antes del pipeline. El grafo no forma parte del
-pipeline: lo actualiza `topwx grafo` (sin acción, descarga de la SEC, valida cada fuente y regenera `frontend/public/grafo/grafo.json`).
+Todos aceptan `--config otro.toml` y `--help`. `--tests` corre `cargo test` antes del pipeline.
 
 El pipeline deja los datos del sitio; `topwx web` arma con ellos `frontend/dist` (la subruta sale de `--base` o de la variable `SITE_BASE`). La primera
 vez descarga esbuild a `frontend/.esbuild/`; la variable `ESBUILD` permite usar otro ejecutable.
@@ -66,7 +64,6 @@ src/desviacion/   canal de desviación estándar (regresión y bandas ±1..±4σ
 src/sector.rs     sectores: señal de rotación mensual y seguimiento de tendencia de los 11 ETF sectoriales SPDR (propio, solo usa rohoo)
 src/panel/        Panel SP500: precios, fundamentales de la SEC, indicadores, carteras 13F y análisis (screening, riesgo, JSON del sitio)
 src/visor/        visor: rendimientos, riesgo y comparación contra SPY de acciones grandes y ETFs (propio, solo usa rohoo)
-src/grafo/        grafo de empresas tecnológicas: extractores de la SEC (10-K, 13F, 8-K), validación de calidad y unión de fuentes
 src/report.rs     el JSON de datos (ETFs y modelo por score)
 src/site/         datos del sitio (un JSON por página para la app Lit de ../frontend): Visor, Momentum, ETFs, Quant, Evaluador, Sectores, Panel SP500 y About
 src/web/          arma el sitio estático en ../frontend/dist: compila con esbuild (versión fija, verificada por SHA-512), inyecta la CSP y lo sirve con --servir

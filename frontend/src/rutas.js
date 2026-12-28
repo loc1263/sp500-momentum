@@ -20,7 +20,6 @@ export const VISTAS = {
   'panel-carteras': ['vista-panel-carteras', () => import('./views/PanelCarterasView.js')],
   'panel-ficha': ['vista-panel-ficha', () => import('./views/PanelFichaView.js')],
   'panel-cartera': ['vista-panel-cartera', () => import('./views/PanelCarteraView.js')],
-  grafo: ['vista-grafo', () => import('./views/GrafoView.js')],
 };
 const NO_ENCONTRADA = ['vista-no-encontrada', () => import('./views/NotFoundView.js')];
 

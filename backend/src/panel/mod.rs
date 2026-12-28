@@ -23,7 +23,6 @@ use rohoo::Client;
 
 pub use analisis::{datos_dudosos, DIR_WEB, VERSION_CONTRATO};
 pub use empresas::{empresas, simbolo_valido, simbolo_yahoo, Empresa};
-pub use sec_http::ClienteSec;
 
 use crate::config::{self, Config};
 use crate::errs;

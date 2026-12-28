@@ -15,41 +15,18 @@ use tokio::time::Instant;
 /// Tope de lo que se lee de una respuesta; los companyfacts más grandes pesan decenas de MB.
 const MAX_CUERPO: usize = 256 << 20;
 
-/// Respuesta con un código HTTP de error.
-#[derive(Debug)]
-struct ErrorHttp {
-    codigo: u16,
-    url: String,
-}
-
-impl std::fmt::Display for ErrorHttp {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "HTTP {} en {}", self.codigo, self.url)
-    }
-}
-
-impl std::error::Error for ErrorHttp {}
-
 pub struct ClienteSec {
     http: reqwest::Client,
     intervalo: Duration,
     reintentos: i64,
     espera: Duration,
     siguiente: Mutex<Instant>,
-    /// Si es cierto, un error del cliente (404, 403...) no se reintenta: solo valen la pena los cortes, el 429 y los 5xx.
-    solo_transitorios: bool,
 }
 
 impl ClienteSec {
     pub fn new(user_agent: &str, timeout: Duration, intervalo: Duration, reintentos: i64, espera: Duration) -> Result<Self> {
         let http = reqwest::Client::builder().timeout(timeout).user_agent(user_agent).build()?;
-        Ok(ClienteSec { http, intervalo, reintentos, espera, siguiente: Mutex::new(Instant::now()), solo_transitorios: false })
-    }
-
-    /// No reintenta los errores HTTP definitivos (todos salvo 429, 500, 502, 503 y 504).
-    pub fn solo_transitorios(mut self) -> Self {
-        self.solo_transitorios = true;
-        self
+        Ok(ClienteSec { http, intervalo, reintentos, espera, siguiente: Mutex::new(Instant::now()) })
     }
 
     /// Reserva el próximo hueco del ritmo común y duerme hasta él.
@@ -79,10 +56,6 @@ impl ClienteSec {
                 Ok(v) => return Ok(v),
                 Err(e) => {
                     log::debug!("Panel: {contexto}: intento {intento}/{} falló: {e}", self.reintentos);
-                    let definitivo = e.downcast_ref::<ErrorHttp>().is_some_and(|h| !matches!(h.codigo, 429 | 500 | 502 | 503 | 504));
-                    if self.solo_transitorios && definitivo {
-                        return Err(e);
-                    }
                     ultimo = e;
                 }
             }
@@ -94,7 +67,7 @@ impl ClienteSec {
     async fn cuerpo(&self, url: &str) -> Result<Vec<u8>> {
         let resp = self.http.get(url).send().await?;
         if !resp.status().is_success() {
-            return Err(ErrorHttp { codigo: resp.status().as_u16(), url: url.to_string() }.into());
+            bail!("HTTP {} en {url}", resp.status().as_u16());
         }
         let b = resp.bytes().await?;
         if b.len() > MAX_CUERPO {
@@ -106,11 +79,6 @@ impl ClienteSec {
     /// Baja una URL y la decodifica como JSON.
     pub async fn json<T: DeserializeOwned>(&self, url: &str) -> Result<T> {
         self.reintentar(url, || async { Ok(serde_json::from_slice(&self.cuerpo(url).await?)?) }).await
-    }
-
-    /// Baja una URL tal cual.
-    pub async fn bytes(&self, url: &str) -> Result<Vec<u8>> {
-        self.reintentar(url, || self.cuerpo(url)).await
     }
 
     /// Baja una URL como texto.

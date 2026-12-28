@@ -384,38 +384,6 @@ details.more p { margin: var(--space-1) 0 0; color: var(--muted); max-width: 90c
 @media (prefers-reduced-motion: reduce) { .bunny { display: none; } }
 @media print { .bunny { display: none; } }
 
-/* Grafo: lienzo a la izquierda y panel de controles a la derecha (debajo en pantallas angostas) */
-.grafo { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--space-3); align-items: start; margin-top: var(--space-3); }
-.grafo-lienzo {
-  position: relative; height: 78vh; min-height: 480px; border: 1px solid var(--line); border-radius: var(--radius);
-  background: var(--card); box-shadow: var(--shadow); overflow: hidden;
-}
-.grafo-lienzo canvas { width: 100%; height: 100%; display: block; touch-action: pan-y; }
-.grafo-estado { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; pointer-events: none; }
-.grafo-estado:empty { display: none; }
-.grafo-panel {
-  border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow);
-  padding: var(--space-3) var(--space-4); font-size: var(--fs-md); max-height: 78vh; overflow-y: auto;
-}
-.grafo-panel h3 { font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: var(--space-4) 0 var(--space-2); }
-.grafo-panel h3:first-child { margin-top: 0; }
-.grafo-panel label { display: block; margin: 3px 0; cursor: pointer; }
-.grafo-panel input[type='range'] { width: 100%; padding: 0; }
-.grafo-panel .nota { color: var(--muted); font-size: var(--fs-sm); margin-top: var(--space-3); }
-.grafo-panel #grafo-detalle p { margin: 4px 0; line-height: 1.35; }
-.grafo-panel .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid; }
-.grafo-panel .sw.ring { border: 2px solid #c8202d; border-radius: 50%; }
-#grafo-fuentes { min-height: 111px; }
-#grafo-sectores { min-height: 305px; }
-#grafo-cuellonota { min-height: 73px; }
-@media (max-width: 900px) { #grafo-fuentes { min-height: 120px; } #grafo-sectores { min-height: 396px; } }
-.grafo-panel .cuello { color: var(--neg); }
-@media (max-width: 900px) {
-  .grafo { grid-template-columns: minmax(0, 1fr); }
-  .grafo-lienzo { height: 62vh; min-height: 360px; }
-  .grafo-panel { max-height: none; }
-}
-
 /* Desviación estándar: resumen, señales, canales (SVG) y ranking */
 .dv-h { font-size: var(--fs-lg); font-weight: 600; margin: var(--space-5) 0 var(--space-1); color: var(--accent); }
 .dv-kpi { display: flex; flex-direction: column; gap: 2px; text-align: left; cursor: pointer; font: inherit; color: inherit; }

@@ -164,7 +164,6 @@ pub fn build(inp: &Inputs, site_dir: &Path) -> Result<PathBuf> {
     b.sector(inp.sector.as_ref())?;
     b.panel(inp.panel.as_ref())?;
     b.desviacion(&inp.desviacion_dir)?;
-    b.write("grafo.html", "grafo", "grafo", Value::Null)?;
     b.about(inp.report.as_ref())?;
     Ok(b.data)
 }
@@ -229,8 +228,6 @@ mod tests {
         let about = std::fs::read_to_string(data.join("about.json")).unwrap();
         assert!(about.starts_with("{\"Page\":\"missing\",\"SiteName\":\"Momentum y Scores\""), "{about}");
         assert!(about.contains("Ejecute topwx export"));
-        let grafo: Value = serde_json::from_str(&std::fs::read_to_string(data.join("grafo.json")).unwrap()).unwrap();
-        assert_eq!((grafo["Page"].as_str(), grafo["Body"].is_null()), (Some("grafo"), true));
         for f in ["index", "etfq", "modelo", "evaluador", "visor", "sector", "desviacion", "panel", "panel-ficha", "panel-cartera"] {
             assert!(data.join(format!("{f}.json")).exists(), "{f}");
         }

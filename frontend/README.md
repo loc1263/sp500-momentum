@@ -2,7 +2,7 @@
 
 SPA de Lit 3 (JavaScript) compilada con esbuild, sin npm ni paquetes que instalar. Los datos de cada página los genera el backend (`topwx site`, o el final de
 `topwx pipeline`) en `public/data/<página>.json` y el resto de `public/` (`empresas/<TICKER>.json`, `tablas/`,
-`visor/`, `desviacion/`, `panel/`, `evaluador.xlsx`); no se versionan (salvo `public/grafo/grafo.json`). Cada vista baja su JSON al abrirse.
+`visor/`, `desviacion/`, `panel/`, `evaluador.xlsx`); no se versionan. Cada vista baja su JSON al abrirse.
 
 El sitio lo arma el backend (`backend/src/web/`); desde `backend/`:
 
@@ -28,7 +28,7 @@ cargo run --release -- web --probar
 - `topwx web --base <repo>` (o la variable `SITE_BASE`) publica bajo una subruta (GitHub Pages).
 - `src/views`: una vista por página; `src/components`: cáscara (`AppShell`), tablas (`DataTable`...) y piezas sin estado (`basicos.js`);
   `src/controllers`: datos de página, detalle según el hash, estado en la dirección y ancho de columnas; `src/lib`: router, tema y lógica
-  (tablas, Visor, desviación, grafo en canvas, enlaces). Las pruebas van junto al código (`*.test.js`) y usan `src/pruebas.js`, que
+  (tablas, Visor, desviación, enlaces). Las pruebas van junto al código (`*.test.js`) y usan `src/pruebas.js`, que
   no se publica: registro, comparaciones, funciones simuladas y utilidades para montar componentes. Cada archivo corre en su propio documento, sin `site.css`.
 - `src/lib/grafico.js` y `src/components/GraficoSvg.js`: gráficos en SVG propios (puntos, líneas, barras y mapa de calor). Cada uno se describe con un objeto; el formato está
   documentado al comienzo de `grafico.js`. Los colores son variables de `site.css`, así cambian con el tema.
@@ -36,4 +36,4 @@ cargo run --release -- web --probar
 - Los componentes extienden `Elemento` (`src/lib/elemento.js`): Lit sin shadow DOM y con `display: contents`, para que valgan los estilos globales.
 - `src/styles/site.css`: estilos y temas; las reglas para móvil (≤ 640 px) están en los bloques `@media`. El sitio debe verse bien en PC y smartphones.
 - Sin saltos de diseño: lo que carga tarde reserva su espacio (`scrollbar-gutter`, `.page` de alto mínimo con el pie al fondo, `thead.sin-datos` en las tablas,
-  alturas mínimas en la cáscara, el detalle de Desviación y el panel del Grafo) y `ColumnasEstables` evita que las columnas se corran al paginar o filtrar.
+  alturas mínimas en la cáscara y el detalle de Desviación) y `ColumnasEstables` evita que las columnas se corran al paginar o filtrar.

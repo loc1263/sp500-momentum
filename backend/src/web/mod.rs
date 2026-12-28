@@ -236,7 +236,7 @@ mod tests {
     fn lee_las_paginas_del_sitio() {
         let p = paginas(PAGES).unwrap();
         assert_eq!(p[0], "index");
-        assert!(p.contains(&"panel-ficha".to_string()) && p.len() >= 17);
+        assert!(p.contains(&"panel-ficha".to_string()) && p.len() >= 16);
         assert!(paginas("export const X = [];").is_err());
     }
 

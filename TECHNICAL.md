@@ -322,7 +322,7 @@ topwx panel --simbolos AAPL,MSFT,BRK.B        # modo parcial: los archivos lleva
 ```
 
 - **Contacto de la SEC.** La SEC exige identificarse en cada solicitud con «Nombre correo@dominio.com». Se toma de la variable de entorno
-  `SEC_USER_AGENT` (en GitHub, el secreto del mismo nombre, que también usa `grafo.yml`) o de `[panel.sec] user_agent` en
+  `SEC_USER_AGENT` (en GitHub, el secreto del mismo nombre) o de `[panel.sec] user_agent` en
   `backend/config.local.toml`, que no se versiona; `config.toml` es público y no debe llevarlo. Sin contacto, `topwx panel` falla de entrada
   con `TOP-PAN-001`, antes de descargar nada. El contacto solo se envía a sec.gov.
 - **Etapas** (`src/panel/`). `precios` y `sec` corren en paralelo (servidores distintos); `indicadores` necesita a ambas; `carteras` corre
@@ -695,7 +695,6 @@ frontend/             # app Lit (esbuild) del sitio; public/data y el resto de p
 | `topwx prune` | Limpieza de lo viejo: caché vencida, precios fuera de la ventana y archivos de precios en desuso (el pipeline la corre al final) |
 | `topwx site` | Genera los datos del sitio en `frontend/` (app Lit) |
 | `topwx web` | Arma la SPA estática en `frontend/dist` con esbuild; con `--servir` la sirve en este equipo y con `--probar` solo corre sus pruebas |
-| `topwx grafo` | Grafo de empresas tecnológicas: descarga de la SEC (10-K, 13F y 8-K), validación de calidad por fuente y `frontend/public/grafo/grafo.json` (no forma parte del pipeline) |
 | `topwx export` | Escribe el JSON en `output/report.json` (lo hacen solos los comandos al terminar) |
 | `backend/data/`, `backend/log/` | Base SQLite y logs; se crean solos |
 
@@ -707,7 +706,7 @@ report, cleanup, pipeline...) está en [`backend/README.md`](backend/README.md).
 | Archivo | Responsabilidad |
 |---|---|
 | `mod.rs` | Lee los JSON (`load_inputs`), arma los datos de cada página y los escribe en `frontend/` (`build`); si falta un JSON, la página lo avisa. Escribe los JSON con números `1` y no `1.0` |
-| `shell.rs` | Cáscara común: encabezado, pestañas en nueve grupos (Momentum, ETFs, Acciones por score, Análisis fundamental, Visor, Sectores, Panel SP500, Desviación estándar y Grafo), Home / About / tema, subtítulo y pie (fecha de generación y aviso de que no es una recomendación de inversión) |
+| `shell.rs` | Cáscara común: encabezado, pestañas en ocho grupos (Momentum, ETFs, Acciones por score, Análisis fundamental, Visor, Sectores, Panel SP500 y Desviación estándar), Home / About / tema, subtítulo y pie (fecha de generación y aviso de que no es una recomendación de inversión) |
 | `momentum.rs` | Momentum residual (Home): una tabla por cartera (10 y 20 acciones, una debajo de la otra) con cambios, peso por sector y seguimiento; las celdas numéricas llevan su valor crudo para el CSV |
 | `etfq.rs`, `quant.rs` | ETFs por gestora y modelo por score (cómo se calcula, Markowitz y ranking) |
 | `evaluator.rs`, `flows.rs`, `src/xlsx.rs` | Evaluador: listado, ficha de cada empresa (`empresas/<TICKER>.json`), diagramas de flujos (Sankey en SVG) y exportación a Excel |
@@ -747,13 +746,11 @@ report, cleanup, pipeline...) está en [`backend/README.md`](backend/README.md).
 | `src/lib/table.js` | Lógica pura de las tablas: filtros, búsqueda, orden y paginación. Las tablas grandes (Modelo por score, ETFs por gestora y Evaluador) bajan sus filas de `tablas/<nombre>.json` y pintan solo la página actual; las chicas (Momentum) llevan las filas en `data/<página>.json` |
 | `src/lib/visor.js` | Visor (con `VisorView.js`): baja `visor/<sección>.json` al abrir cada pestaña, filtra, ordena y pinta solo las 12 filas de la página actual |
 | `src/lib/empresa.js`, `fetch-json.js` | Clave de la ficha según el hash y descarga de JSON con caché (la ficha incluye los diagramas de flujos) |
-| `tools/grafo/` | Datos del grafo: `ciks.json` (CIK de cada empresa), `enlaces_10k/13f/8k.json` (candidatos de cada fuente), `metricas_base_*.json` (referencia de calidad) y las cachés de descargas (`cache_*`, ignoradas por git). El código está en `backend/src/grafo/` (`catalogo.rs`: empresas y enlaces curados; `cliente.rs`: cliente de la SEC con reintentos; `diez_k.rs`, `trece_f.rs`, `ocho_k.rs`: extractores; `calidad.rs`: validación; `union.rs`: escribe `frontend/public/grafo/grafo.json`) y se corre con `topwx grafo`; necesita `SEC_USER_AGENT` |
-| `src/lib/grafo.js` | Grafo de empresas tecnológicas (con `GrafoView.js`): dibuja `public/grafo/grafo.json` en un canvas (grafo, burbujas y burbujas 3D) con filtros y evidencia |
 | `src/lib/hint-pop.js`, `bunny.js`, `links.js` | Globo de ayuda táctil, conejito del pie y navegación SPA con los enlaces que arma el backend |
 | `src/styles/site.css` | Estilos, temas y reglas para móvil (≤ 640 px) |
 | `src/**/*.test.js`, `src/pruebas.js` | Pruebas de lógica, componentes y vistas, y el corredor propio que las ejecuta en el navegador (`topwx web --probar`); no se publican |
 
-**Estabilidad del diseño.** Para que nada salte mientras cargan los datos (layout shift): `html` reserva el espacio de la barra de scroll (`scrollbar-gutter: stable`); `.page` ocupa al menos el alto de la pantalla y el pie queda al fondo; la cáscara, el detalle de Desviación y el panel del Grafo reservan su alto antes de que lleguen los datos; el encabezado de una tabla permanece oculto (`thead.sin-datos`, mantiene su espacio) hasta que la tabla tiene datos; y la primera celda de una fila lleva siempre un borde derecho transparente que el hover solo colorea. Al agregar una vista que carga datos tarde, reservar su alto o su ancho de la misma forma.
+**Estabilidad del diseño.** Para que nada salte mientras cargan los datos (layout shift): `html` reserva el espacio de la barra de scroll (`scrollbar-gutter: stable`); `.page` ocupa al menos el alto de la pantalla y el pie queda al fondo; la cáscara y el detalle de Desviación reservan su alto antes de que lleguen los datos; el encabezado de una tabla permanece oculto (`thead.sin-datos`, mantiene su espacio) hasta que la tabla tiene datos; y la primera celda de una fila lleva siempre un borde derecho transparente que el hover solo colorea. Al agregar una vista que carga datos tarde, reservar su alto o su ancho de la misma forma.
 
 El sitio está pensado para PC y smartphones: en móvil las pestañas se acomodan en varias filas, las tablas se desplazan de lado con la primera columna fija, los campos y botones tienen tamaño táctil y las ayudas (`?`) se abren con un toque.
 
@@ -783,8 +780,7 @@ push a `main`:
    dispara otra ejecución).
 3. Corre las pruebas del sitio (`topwx web --probar`, con el Chrome de la máquina de GitHub), lo arma con `topwx web` (subruta `SITE_BASE` según el nombre del repositorio) y publica `frontend/dist` en GitHub Pages.
 
-El paso del pipeline recibe el secreto `SEC_USER_AGENT` («Nombre correo@dominio.com», Settings > Secrets and variables > Actions; es el mismo que usa
-`grafo.yml`). El Panel SP500 es un paso opcional: si el secreto falta o la SEC o Yahoo fallan, ese paso avisa (`TOP-PAN-001` o `TOP-PAN-003`) y el
+El paso del pipeline recibe el secreto `SEC_USER_AGENT` («Nombre correo@dominio.com», Settings > Secrets and variables > Actions). El Panel SP500 es un paso opcional: si el secreto falta o la SEC o Yahoo fallan, ese paso avisa (`TOP-PAN-001` o `TOP-PAN-003`) y el
 resto del sitio se publica igual, con las páginas del panel indicando qué comando correr. El panel agrega unos 2 minutos a la corrida.
 
 Requiere activar Settings > Pages > Source = **GitHub Actions**. Si el caché se pierde (GitHub lo borra tras 7 días sin

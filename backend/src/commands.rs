@@ -8,9 +8,9 @@ use std::path::Path;
 use anyhow::{bail, Result};
 use topwx::cli::{self, flag, value, Flags, Opt, Parsed};
 use topwx::config::{self, Config};
-use topwx::{cleanup, console, desviacion, errs, etfq, evaluator, grafo, history, logx, momentum, panel, pipeline, quant, report, sector, site, visor, web, yahoo};
+use topwx::{cleanup, console, desviacion, errs, etfq, evaluator, history, logx, momentum, panel, pipeline, quant, report, sector, site, visor, web, yahoo};
 
-pub const NAMES: &[&str] = &["momentum", "etfq", "quant", "evaluator", "visor", "desviacion", "sector", "panel", "export", "site", "web", "grafo", "prune", "pipeline"];
+pub const NAMES: &[&str] = &["momentum", "etfq", "quant", "evaluator", "visor", "desviacion", "sector", "panel", "export", "site", "web", "prune", "pipeline"];
 
 pub async fn run(name: &str, args: &[String]) -> Result<()> {
     match name {
@@ -25,7 +25,6 @@ pub async fn run(name: &str, args: &[String]) -> Result<()> {
         "export" => run_export(args),
         "site" => run_site(args),
         "web" => run_web(args).await,
-        "grafo" => run_grafo(args).await,
         "pipeline" => run_pipeline(args),
         "prune" => run_prune(args),
         _ => bail!("comando desconocido: {name}\nUso: topwx {{{}}} [opciones]", NAMES.join("|")),
@@ -251,31 +250,6 @@ async fn run_web(args: &[String]) -> Result<()> {
         web::servir(Path::new(&dir), puerto).await?;
     }
     Ok(())
-}
-
-async fn run_grafo(args: &[String]) -> Result<()> {
-    const OPTS: &[Opt] = &[
-        value("dir", "Carpeta con los datos del grafo: ciks, enlaces, referencias de calidad y cachés (default ../tools/grafo)"),
-        value("salida", "JSON del grafo que lee el sitio (default ../frontend/public/grafo/grafo.json)"),
-        flag("aceptar-base", "En la actualización, fija como referencia de calidad las métricas de esta corrida"),
-        flag("aceptar", "En «calidad», fija como referencia de calidad las métricas de la fuente"),
-    ];
-    let desc = "Grafo de empresas tecnológicas. Sin acción actualiza todo (extrae de la SEC, valida y regenera el JSON). Acciones:         actualizar | extraer <10k|13f|8k> [TICKER ...] | calidad [10k|13f|8k] | unir";
-    let Some(f) = parse("grafo", desc, OPTS, args)? else { return Ok(()) };
-    let or = |name: &str, default: &str| Some(f.string(name)).filter(|s| !s.is_empty()).unwrap_or_else(|| default.to_string());
-    let cfg = open(&f.config(), false)?;
-    let rutas = grafo::Rutas { dir: or("dir", "../tools/grafo").into(), salida: or("salida", "../frontend/public/grafo/grafo.json").into(), contacto: cfg.panel.sec.contact() };
-    let (accion, resto) = f.args.split_first().map_or(("actualizar", &[][..]), |(a, r)| (a.as_str(), r));
-    match accion {
-        "actualizar" => grafo::actualizar(&rutas, f.flag("aceptar-base")).await,
-        "extraer" => {
-            let Some((fuente, tickers)) = resto.split_first() else { bail!("uso: topwx grafo extraer <10k|13f|8k> [TICKER ...]") };
-            grafo::extraer(&rutas, fuente, tickers).await
-        }
-        "calidad" => grafo::evaluar(&rutas, resto.first().map_or("10k", String::as_str), f.flag("aceptar")),
-        "unir" => grafo::unir(&rutas),
-        otra => bail!("acción desconocida: {otra} (actualizar, extraer, calidad o unir)"),
-    }
 }
 
 fn run_pipeline(args: &[String]) -> Result<()> {

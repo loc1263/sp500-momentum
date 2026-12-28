@@ -4,7 +4,7 @@ name: Actualizar datos y publicar
 # datos que deja topwx site.
 # Requiere: Settings > Pages > Source = "GitHub Actions".
 # El Panel SP500 usa además el secret SEC_USER_AGENT (Settings > Secrets and variables > Actions), con el formato "Nombre correo@dominio": la SEC
-# exige identificarse. Es el mismo secret que usa grafo.yml. Sin él, el paso del panel avisa y se omite, y el resto del sitio se publica igual.
+# exige identificarse. Sin él, el paso del panel avisa y se omite, y el resto del sitio se publica igual.
 on:
   schedule:
     - cron: "0 20 * * 1-5" # lunes a viernes a las 20:00 de Nueva York, después del cierre

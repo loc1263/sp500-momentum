@@ -19,7 +19,7 @@ struct Tab {
     file: &'static str,
 }
 
-const TABS: [Tab; 13] = [
+const TABS: [Tab; 12] = [
     Tab {
         id: "momentum",
         group: "Momentum",
@@ -116,14 +116,6 @@ const TABS: [Tab; 13] = [
         file: "desviacion.html",
         sub: "Regresión lineal del precio con bandas a ±1, ±2, ±3 y ±4 desviaciones estándar, en ventanas de 10 y 5 años, para el S&P 500, los ETF y el IPSA de Chile.",
     },
-    Tab {
-        id: "grafo",
-        group: "Grafo",
-        label: "Empresas tecnológicas",
-        title: "Grafo de empresas tecnológicas",
-        file: "grafo.html",
-        sub: "Relaciones entre empresas tecnológicas de EE. UU.: quién suministra a quién, quién invierte en quién y quién compite con quién, con la evidencia de cada enlace.",
-    },
 ];
 
 /// About no está en los grupos: va en la esquina junto a Home.
@@ -188,7 +180,7 @@ mod tests {
         let m = Meta { generated: "2026-12-01 10:00:00".into(), run_date: "2026-12-01".into() };
         let s = shell("panel", "panel-riesgo", &m, "", Value::Null);
         let groups = s["Groups"].as_array().unwrap();
-        assert_eq!(groups.len(), 9);
+        assert_eq!(groups.len(), 8);
         let panel = groups.iter().find(|g| g["Label"] == "Panel SP500").unwrap();
         assert_eq!(panel["Links"].as_array().unwrap().len(), 5);
         assert!(panel["Links"].as_array().unwrap().iter().any(|l| l["Active"] == true));
