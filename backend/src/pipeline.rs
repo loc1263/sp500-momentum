@@ -96,7 +96,7 @@ pub fn build_steps(_cfg: &Config, o: &Options, me: &str) -> Vec<Step> {
         add(&mut steps, "desviacion", "Desviación estándar: canales del S&P 500, ETF e IPSA", cmd("desviacion", vec![]), true, &["etfq"]);
     }
     if !o.skip_evaluator {
-        add(&mut steps, "evaluator", "Evaluador de empresas: análisis fundamental del S&P 500", cmd("evaluator", vec![]), true, &["quant"]);
+        add(&mut steps, "evaluator", "Evaluador de empresas: análisis fundamental del S&P 500", cmd("evaluator", vec![]), false, &["quant"]);
     }
     if !o.skip_sector {
         add(&mut steps, "sector", "Sectores: señal de rotación y tendencia de los ETF sectoriales", cmd("sector", vec![]), true, &[]);
@@ -253,7 +253,8 @@ mod tests {
     fn the_default_pipeline_has_every_step_and_the_tail_waits_for_all() {
         let steps = build_steps(&Config::default(), &opts(), "topwx");
         assert_eq!(ids(&steps), ["etfq", "visor", "quant", "panel", "momentum", "desviacion", "evaluator", "sector", "export", "site", "prune"]);
-        assert_eq!(steps.iter().filter(|s| s.optional).count(), 5);
+        assert_eq!(steps.iter().filter(|s| s.optional).count(), 4);
+        assert!(!step(&steps, "evaluator").optional);
         assert_eq!(step(&steps, "momentum").cmd, ["topwx", "momentum", "--config", "c.toml"]);
         assert_eq!(step(&steps, "export").after.len(), 8);
         assert_eq!((step(&steps, "site").after.clone(), step(&steps, "prune").after.clone()), (vec!["export"], vec!["site"]));

@@ -565,6 +565,9 @@ fn trend(r: &Raw) -> Category {
                 hi(c, 10.0, 3.0)
             };
             add(&mut cat, id, vals, b, lv, format!("Crecimiento anual compuesto de {what}{}.", span(i, j)), pct_label(c));
+        } else if id == "tr_eps" {
+            // Se muestra como «Sin datos» para que no parezca que la métrica no existe.
+            cat.metrics.push(m(id, NAN, Level::Na));
         }
     }
     if let Some((i, j, a, b)) = first_last(&t.fcf) {

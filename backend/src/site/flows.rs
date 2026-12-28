@@ -239,7 +239,10 @@ fn income_flow(s: &Statement, title: String) -> (String, String) {
         };
     };
     let Some(gp) = gp else { return no("Sin costo de ventas: no aplica a bancos, aseguradoras y otras empresas que no lo informan.") };
-    if gp <= 0.0 || gp > rev || op <= 0.0 || op > gp || pretax <= 0.0 || ni <= 0.0 {
+    if gp > rev {
+        return no("La utilidad bruta informada supera a los ingresos: el diagrama no se puede dibujar.");
+    }
+    if gp <= 0.0 || op <= 0.0 || op > gp || pretax <= 0.0 || ni <= 0.0 {
         return no("Ese ejercicio terminó con pérdida (operativa, antes de impuestos o neta): el diagrama solo muestra utilidades.");
     }
     let opex = gp - op;
@@ -437,6 +440,9 @@ mod tests {
         let mut s = statement();
         s.net_income = Some(-5.0);
         assert!(income_flow(&s, String::new()).1.starts_with("Ese ejercicio terminó con pérdida"));
+        s = statement();
+        s.gross_profit = Some(1200.0);
+        assert!(income_flow(&s, String::new()).1.starts_with("La utilidad bruta informada supera"));
     }
 
     #[test]

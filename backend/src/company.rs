@@ -7,10 +7,10 @@
 use std::collections::{BTreeSet, HashMap};
 
 use anyhow::Result;
-use rohoo::{as_f64, parallel_map, Client, InfoOptions};
+use rohoo::{as_f64, parallel_map, point_on, timeseries_points, Client, InfoOptions};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::{json, Map, Value};
 
 use crate::{dateutil, db, errs, repo};
 
@@ -34,8 +34,82 @@ pub const TYPES: &[&str] = &[
     "annualNetIssuancePaymentsOfDebt",
 ];
 
+/// Series que Yahoo dejó de entregar, con su reemplazo. El EPS anual no tiene sustituto.
+const ALTERNATES: &[(&str, &str)] = &[
+    ("annualTotalRevenue", "annualOperatingRevenue"),
+    ("quarterlyTotalRevenue", "quarterlyOperatingRevenue"),
+    ("trailingEBITDA", "trailingNormalizedEBITDA"),
+    ("annualDepreciationAndAmortization", "annualReconciledDepreciation"),
+];
+
+/// Ingresos totales reconstruidos como utilidad bruta + costo de ventas: (serie de ingresos, utilidad bruta, costo).
+const REVENUE_PARTS: &[(&str, &str, &str)] = &[
+    ("annualTotalRevenue", "annualGrossProfit", "annualCostOfRevenue"),
+    ("quarterlyTotalRevenue", "quarterlyGrossProfit", "quarterlyCostOfRevenue"),
+];
+
+/// Lo que se pide a Yahoo: `TYPES` más las series de reemplazo.
+fn requested_types() -> Vec<&'static str> {
+    let mut types = TYPES.to_vec();
+    let extra = ALTERNATES.iter().map(|a| a.1).chain(REVENUE_PARTS.iter().flat_map(|p| [p.1, p.2]));
+    for t in extra {
+        if !types.contains(&t) {
+            types.push(t);
+        }
+    }
+    types
+}
+
+/// Utilidad bruta + costo de ventas en las fechas que traen ambos. Vacío si no cubre todas las de la serie `covering`.
+fn revenue_from_parts(ts: &Value, gross: &str, cost: &str, covering: &str) -> Vec<Value> {
+    let costs = timeseries_points(ts, cost);
+    let sums: Vec<_> = timeseries_points(ts, gross)
+        .into_iter()
+        .filter_map(|g| point_on(&costs, &g.date).map(|c| (g.value + c.value, g)))
+        .collect();
+    if !timeseries_points(ts, covering).iter().all(|p| sums.iter().any(|(_, g)| g.date == p.date)) {
+        return vec![];
+    }
+    sums.into_iter()
+        .map(|(v, g)| json!({"asOfDate": g.date, "periodType": g.period_type, "currencyCode": g.currency, "reportedValue": {"raw": v}}))
+        .collect()
+}
+
+fn push_series(ts: &mut Value, typ: &str, points: Value) {
+    if let Some(items) = ts.pointer_mut("/timeseries/result").and_then(Value::as_array_mut) {
+        items.push(json!({ typ: points }));
+    }
+}
+
+/// Completa bajo el nombre original las series que llegaron vacías. Cada serie sale entera de una sola fuente, sin mezclar puntos.
+fn use_alternates(info: &Map<String, Value>, ts: &mut Value) {
+    for &(original, alternate) in ALTERNATES {
+        // El EBITDA normalizado excluye partidas extraordinarias: no debe reemplazar al que ya trae Info.
+        let keep_info = original == "trailingEBITDA" && info.get("ebitda").and_then(as_f64).is_some();
+        if keep_info || !timeseries_points(ts, original).is_empty() {
+            continue;
+        }
+        if let Some(&(_, gross, cost)) = REVENUE_PARTS.iter().find(|p| p.0 == original) {
+            let sums = revenue_from_parts(ts, gross, cost, alternate);
+            if !sums.is_empty() {
+                push_series(ts, original, Value::Array(sums));
+                continue;
+            }
+        }
+        if timeseries_points(ts, alternate).is_empty() {
+            continue;
+        }
+        let Some(items) = ts.pointer_mut("/timeseries/result").and_then(Value::as_array_mut) else { return };
+        if let Some(points) = items.iter_mut().find_map(|i| i.as_object_mut()?.remove(alternate)) {
+            push_series(ts, original, points);
+        }
+    }
+}
+
 /// Distingue este formato del caché de la tabla `fundamentals` (que antes guardaba solo los campos del modelo por score).
-const VERSION: i64 = 4;
+const VERSION: i64 = 6;
+/// El sector se lee igual desde este formato; así el Visor no lo pierde mientras se rehace el caché.
+const SECTOR_MIN_VERSION: i64 = 4;
 
 #[derive(Serialize, Deserialize)]
 struct Stored {
@@ -56,13 +130,19 @@ fn has_financials(info: &Map<String, Value>) -> bool {
     ["totalRevenue", "operatingCashflow", "ebitda", "profitMargins", "totalDebt"].iter().any(|k| info.get(*k).and_then(as_f64).is_some())
 }
 
+/// Sin resumen financiero o sin ingresos anuales la respuesta está incompleta y se vuelve a pedir en la siguiente corrida.
+fn is_complete(info: &Map<String, Value>, ts: &Value) -> bool {
+    has_financials(info) && !timeseries_points(ts, "annualTotalRevenue").is_empty()
+}
+
 /// Baja una empresa. Sin Info no hay snapshot; las series de tiempo son opcionales. El booleano indica si el resultado está completo
 /// y conviene guardarlo.
 async fn fetch(y: &Client, ticker: &str) -> rohoo::Result<(Snapshot, bool)> {
     let info = y.info(ticker, &InfoOptions::default().percent_yield()).await?;
-    let ts = y.fundamentals_timeseries(ticker, TYPES).await;
-    let ok = ts.is_ok() && has_financials(&info);
-    Ok((Snapshot { info, ts: ts.unwrap_or(Value::Null) }, ok))
+    let mut ts = y.fundamentals_timeseries(ticker, &requested_types()).await.unwrap_or(Value::Null);
+    use_alternates(&info, &mut ts);
+    let ok = is_complete(&info, &ts);
+    Ok((Snapshot { info, ts }, ok))
 }
 
 /// Snapshot de cada ticker: del caché si tiene menos de `ttl_days` y `use_cache`, y si no lo baja y lo guarda. Los que Yahoo no
@@ -119,7 +199,7 @@ pub fn sectors(d: &Connection, ttl_days: i64) -> HashMap<String, String> {
         .into_iter()
         .filter_map(|(t, js)| {
             let v: Value = serde_json::from_str(&js).ok()?;
-            (v.get("v")?.as_i64()? == VERSION).then_some(())?;
+            (v.get("v")?.as_i64()? >= SECTOR_MIN_VERSION).then_some(())?;
             let sector = v.get("info")?.get("sector")?.as_str()?.to_string();
             (!sector.is_empty()).then_some((t, sector))
         })
@@ -134,14 +214,82 @@ mod tests {
     #[test]
     fn stored_format_roundtrips_and_rejects_other_versions() {
         let info = serde_json::json!({"sector": "Technology", "totalRevenue": 5.0});
-        let js = serde_json::to_string(&serde_json::json!({"v": 4, "info": info, "ts": {"x": 1}})).unwrap();
+        let js = serde_json::to_string(&serde_json::json!({"v": VERSION, "info": info, "ts": {"x": 1}})).unwrap();
         let s = parse(&js).unwrap();
         assert_eq!(s.info["sector"], "Technology");
         assert!(has_financials(&s.info));
-        assert!(parse("{\"v\":3,\"info\":{}}").is_none());
-        assert!(parse("{\"v\":4}").is_none());
+        assert!(parse("{\"v\":4,\"info\":{}}").is_none());
+        assert!(parse("{\"v\":5}").is_none());
         assert!(parse("basura").is_none());
         assert!(!has_financials(&Map::new()));
+    }
+
+    fn series(typ: &str, date: &str, v: f64) -> Value {
+        json!({ typ: [{"asOfDate": date, "reportedValue": {"raw": v}}] })
+    }
+
+    fn ts_of(items: Vec<Value>) -> Value {
+        json!({"timeseries": {"result": items}})
+    }
+
+    fn values(ts: &Value, typ: &str) -> Vec<f64> {
+        timeseries_points(ts, typ).iter().map(|p| p.value).collect()
+    }
+
+    #[test]
+    fn alternates_only_replace_missing_series() {
+        let mut ts = ts_of(vec![
+            json!({"meta": {"type": ["annualTotalRevenue"]}}),
+            series("annualOperatingRevenue", "2025-12-31", 10.0),
+            series("trailingEBITDA", "2024-12-31", 5.0),
+            series("trailingNormalizedEBITDA", "2025-12-31", 7.0),
+        ]);
+        use_alternates(&Map::new(), &mut ts);
+        assert_eq!(values(&ts, "annualTotalRevenue"), [10.0]);
+        assert_eq!(values(&ts, "trailingEBITDA"), [5.0]);
+        assert!(values(&ts, "quarterlyTotalRevenue").is_empty());
+        let mut null = Value::Null;
+        use_alternates(&Map::new(), &mut null);
+        assert!(null.is_null());
+    }
+
+    #[test]
+    fn revenue_is_rebuilt_from_its_parts_only_when_they_cover_every_date() {
+        let mut ts = ts_of(vec![
+            series("annualOperatingRevenue", "2025-12-31", 58.0),
+            series("annualGrossProfit", "2025-12-31", 40.0),
+            series("annualCostOfRevenue", "2025-12-31", 6.0),
+            series("quarterlyOperatingRevenue", "2025-12-31", 9.0),
+            series("quarterlyGrossProfit", "2025-09-30", 4.0),
+            series("quarterlyCostOfRevenue", "2025-09-30", 1.0),
+        ]);
+        use_alternates(&Map::new(), &mut ts);
+        assert_eq!(values(&ts, "annualTotalRevenue"), [46.0]);
+        assert_eq!(values(&ts, "quarterlyTotalRevenue"), [9.0]);
+
+        let mut only_parts = ts_of(vec![series("annualGrossProfit", "2025-12-31", 3.0), series("annualCostOfRevenue", "2025-12-31", 2.0)]);
+        use_alternates(&Map::new(), &mut only_parts);
+        assert_eq!(values(&only_parts, "annualTotalRevenue"), [5.0]);
+        assert!(requested_types().contains(&"quarterlyCostOfRevenue"));
+    }
+
+    #[test]
+    fn normalized_ebitda_only_fills_a_missing_info_value() {
+        let data = ts_of(vec![series("trailingNormalizedEBITDA", "2025-12-31", 7.0)]);
+        let (mut with, mut without) = (data.clone(), data);
+        use_alternates(json!({"ebitda": 5.0}).as_object().unwrap(), &mut with);
+        use_alternates(&Map::new(), &mut without);
+        assert!(values(&with, "trailingEBITDA").is_empty());
+        assert_eq!(values(&without, "trailingEBITDA"), [7.0]);
+    }
+
+    #[test]
+    fn a_response_without_revenue_is_not_complete() {
+        let info = json!({"totalRevenue": 5.0});
+        let info = info.as_object().unwrap();
+        assert!(is_complete(info, &ts_of(vec![series("annualTotalRevenue", "2025-12-31", 1.0)])));
+        assert!(!is_complete(info, &ts_of(vec![series("annualNetIncome", "2025-12-31", 1.0)])));
+        assert!(!is_complete(info, &Value::Null));
     }
 
     #[test]

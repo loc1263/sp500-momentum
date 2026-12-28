@@ -257,7 +257,8 @@ fn build_trend(ts: &Value) -> Trend {
         t.net_income.push(point_on_value(ts, "annualNetIncome", d));
         t.eps.push(point_on_value(ts, "annualDilutedEPS", d));
         let gp = point_on_value(ts, "annualGrossProfit", d);
-        t.gross_margin.push(if !super::isnan(gp) && b.value != 0.0 { gp / b.value * 100.0 } else { NAN });
+        // Si Yahoo solo trae ingresos operacionales, la utilidad bruta puede superarlos.
+        t.gross_margin.push(if !super::isnan(gp) && b.value != 0.0 && gp <= b.value { gp / b.value * 100.0 } else { NAN });
         t.fcf.push(point_on_value(ts, "annualFreeCashFlow", d));
         t.op_margin.push(margin);
         t.debt.push(point_on_value(ts, "annualTotalDebt", d));
