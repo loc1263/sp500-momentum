@@ -1,4 +1,4 @@
-// Momentum residual (Home): una tabla por cartera, una debajo de la otra, cada una con qué entra y sale, peso por sector y seguimiento.
+// Momentum residual: una tabla por cartera, una debajo de la otra, cada una con qué entra y sale, peso por sector y seguimiento.
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-12-27
 
@@ -18,6 +18,10 @@ const etiquetasPosiciones = ['#', 'Ticker', 'Empresa', 'Sector', 'Señal residua
 const tarjetasResumen = ['t', '', '', '', '', 'p', 'p', 'p', ''];
 const tarjetasAbiertas = ['t', '', '', '', '', '', 'p', 'p', 'p', ''];
 const tarjetasCerradas = ['t', '', '', '', '', '', '', '', 'p', 'p'];
+// Las tablas con encabezado propio no tienen cols: los rótulos de sus tarjetas van aparte.
+const etiquetasResumen = ['Cartera (inicio)', 'Días', 'Partió con', 'Abiertas', 'Cerradas', 'Cartera', 'SPY', 'Diferencia', 'Próxima revisión'];
+const etiquetasAbiertas = (media) => ['Ticker', 'Empresa', 'Sector', 'Entrada', 'Días', 'Precio entrada (US$)', 'Precio actual (US$)', 'Rendimiento', `Vs. media ${media}`, 'Peso'];
+const etiquetasCerradas = ['Ticker', 'Empresa', 'Sector', 'Entrada', 'Salida', 'Días', 'Precio entrada (US$)', 'Precio salida (US$)', 'Rendimiento', 'Motivo'];
 
 // Los valores bajan sin formato (fracciones: 0.05 es 5 %).
 const encabezadosCSV = ['#', 'Ticker', 'Empresa', 'Sector', 'Señal residual (fracción)', 'Señal / riesgo', 'Retorno 12-2 (fracción)', 'Vol. anual (fracción)', 'Peso (fracción)', 'Precio (US$)'];
@@ -58,7 +62,7 @@ export class IndexView extends Elemento {
 
   seguimiento(diaria) {
     const d = this.detalle(diaria);
-    return html`<section class="seguimiento" data-case="seguimiento"><h2>Seguimiento de carteras de ${diaria.Count} acciones</h2><p class="sub">Cada vez que la cartera de ${diaria.Count} acciones cambia nace una cartera seguida, armada ese día a pesos iguales; las anteriores siguen vivas y se miden aparte. A diario sale toda acción que cae ${diaria.StopLoss} desde su entrada. Cada ${diaria.ReviewDays} días de la cartera se revisa y salen las que cotizan bajo su media móvil de ${diaria.SmaDays} ruedas con rendimiento negativo desde su entrada. Las vacantes se llenan con las acciones de la cartera de ese día que no se tienen (una que salió por el stop no vuelve hasta la siguiente revisión); lo que cobra una acción que sale pasa a la que entra. Rendimientos con dividendos, sin costos.</p><p class="range overview"><strong>Último dato</strong> ${diaria.Last} · <strong>Carteras seguidas</strong> ${diaria.Carteras.length}</p><data-table .rows=${diaria.Summary} .tarjetas=${tarjetasResumen} .head=${headResumen}></data-table>${
+    return html`<section class="seguimiento" data-case="seguimiento"><h2>Seguimiento de carteras de ${diaria.Count} acciones</h2><p class="sub">Cada vez que la cartera de ${diaria.Count} acciones cambia nace una cartera seguida, armada ese día a pesos iguales; las anteriores siguen vivas y se miden aparte. A diario sale toda acción que cae ${diaria.StopLoss} desde su entrada. Cada ${diaria.ReviewDays} días de la cartera se revisa y salen las que cotizan bajo su media móvil de ${diaria.SmaDays} ruedas con rendimiento negativo desde su entrada. Las vacantes se llenan con las acciones de la cartera de ese día que no se tienen (una que salió por el stop no vuelve hasta la siguiente revisión); lo que cobra una acción que sale pasa a la que entra. Rendimientos con dividendos, sin costos.</p><p class="range overview"><strong>Último dato</strong> ${diaria.Last} · <strong>Carteras seguidas</strong> ${diaria.Carteras.length}</p><data-table .rows=${diaria.Summary} .tarjetas=${tarjetasResumen} .etiquetas=${etiquetasResumen} .head=${headResumen}></data-table>${
       d ? keyed(d.Key, this.detalleCartera(diaria, d)) : nothing
     }</section>`;
   }
@@ -69,9 +73,9 @@ export class IndexView extends Elemento {
       d.Key,
     )}</select></label></p><p class="range overview"><strong>Desde</strong> ${d.Start} (${d.Days} días) · <strong>Próxima revisión</strong> ${d.Next} · <strong>Cartera</strong> <span class=${clase(d.ReturnClass)}>${d.Return}</span> · <strong>SPY</strong> <span class=${clase(d.SpyClass)}>${d.Spy}</span> · <strong>Diferencia</strong> <span class=${clase(d.DiffClass)}>${d.Diff}</span></p><p class="sub"><strong>Partió con:</strong> ${d.Initial}.<br><strong>Hoy tiene:</strong> ${d.Now || 'ninguna acción'}.</p>${
       d.Cash ? html`<p class="muted">Caja: ${d.Cash} (ranuras sin una acción candidata en la cartera de hoy).</p>` : nothing
-    }<grafico-svg .spec=${this.curva(d.Curve)} .alto=${320}></grafico-svg><h3>Posiciones abiertas para el día de hoy</h3><data-table .rows=${d.Open} .pageSize=${25} .tarjetas=${tarjetasAbiertas} .head=${html`<th>Ticker</th><th>Empresa</th><th>Sector</th><th>Entrada</th><th class="r">Días</th><th class="r">Precio entrada (US$)</th><th class="r">Precio actual (US$)</th><th class="r">Rendimiento</th><th class="r">Vs. media ${diaria.SmaDays}</th><th class="r">Peso</th>`}></data-table>${
+    }<grafico-svg .spec=${this.curva(d.Curve)} .alto=${320}></grafico-svg><h3>Posiciones abiertas para el día de hoy</h3><data-table .rows=${d.Open} .pageSize=${25} .tarjetas=${tarjetasAbiertas} .etiquetas=${etiquetasAbiertas(diaria.SmaDays)} .head=${html`<th>Ticker</th><th>Empresa</th><th>Sector</th><th>Entrada</th><th class="r">Días</th><th class="r">Precio entrada (US$)</th><th class="r">Precio actual (US$)</th><th class="r">Rendimiento</th><th class="r">Vs. media ${diaria.SmaDays}</th><th class="r">Peso</th>`}></data-table>${
       d.Closed?.length > 0
-        ? html`<h3>Posiciones cerradas</h3><data-table .rows=${d.Closed} .pageSize=${25} .tarjetas=${tarjetasCerradas} .head=${headCerradas}></data-table>`
+        ? html`<h3>Posiciones cerradas</h3><data-table .rows=${d.Closed} .pageSize=${25} .tarjetas=${tarjetasCerradas} .etiquetas=${etiquetasCerradas} .head=${headCerradas}></data-table>`
         : nothing
     }`;
   }

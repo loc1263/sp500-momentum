@@ -15,7 +15,7 @@ const pill = (p) => html`<span class=${clases('pill', p.Level)}>${p.Text}</span>
 const limpio = (x) => unsafeHTML(htmlLimpio(x));
 const volver = () => enlace('/evaluador.html', '← Volver al listado', 'btn back');
 
-const pares = (s) => html`<div><p class="muted intro">${s.Intro}</p><div class="wrap"><table><thead><tr><th>Métrica</th><th class="r">${s.Peers.Ticker}</th>${s.Peers.Heads?.map(
+const pares = (s) => html`<div><p class="muted intro">${s.Intro}</p><div class="wrap"><table class="pares"><thead><tr><th>Métrica</th><th class="r">${s.Peers.Ticker}</th>${s.Peers.Heads?.map(
   (h) => html`<th class="r" title=${h.Name ?? nothing}>${h.Ticker}</th>`,
 )}<th class="r">Mediana</th><th>Vs.</th></tr></thead><tbody>${s.Peers.Rows?.map(
   (r) => html`<tr><td><span>${r.Name}</span> ${hint(r.Why)}</td><td class=${clases('r', 'me', r.MineBest && 'best')}>${r.Mine}</td>${r.Values?.map(

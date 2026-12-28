@@ -35,7 +35,7 @@ const TABS: [Tab; 12] = [
         label: "Canal de precios",
         title: "Canal de desviación estándar",
         file: "desviacion.html",
-        sub: "Regresión lineal del precio con bandas a ±1, ±2, ±3 y ±4 desviaciones estándar, en ventanas de 10 y 5 años, para el S&P 500, los ETF y el IPSA de Chile.",
+        sub: "Regresión lineal del precio con bandas a ±1, ±2, ±3 y ±4 desviaciones estándar, en ventanas de 10, 5, 3 y 1 año, para el S&P 500, los ETF y el IPSA de Chile.",
     },
     Tab {
         id: "etfq",

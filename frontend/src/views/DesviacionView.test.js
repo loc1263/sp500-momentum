@@ -42,6 +42,8 @@ describe('DesviacionView', () => {
     expect(qq(w, '.dv-kpi').map((k) => texto(k.querySelector('.dv-n')))).toEqual(['3', '1', '0', '0', '0', 'AAA']);
     expect(qq(w, '.dv-chip').map((c) => c.getAttribute('data-t'))).toEqual(['AAA']);
     expect(pedidos).toContain('desviacion/sp/series/AAA.json');
+    expect(texto(q(w, '.dv-kpi[data-k=c10]'))).toContain('acción tocando');
+    expect(texto(q(w, '.dv-kpi[data-k=c5]'))).toContain('acciones tocando');
     expect(qq(w, '.dv-caja')).toHaveLength(4);
     expect(q(w, '.dv-caja svg')).not.toBeNull();
     expect(texto(q(w, '.dv-meta'))).toContain('▼ bajista');

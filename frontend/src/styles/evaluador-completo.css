@@ -6,11 +6,17 @@
 .completa.completa { margin-top: var(--space-6); }
 .completa .scroll { overflow-x: auto; max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius-sm); }
 /* Las dos primeras columnas (ticker y empresa) quedan fijas al desplazar en horizontal. */
+/* left 79px tapa el borde transparente del ticker, por donde asomaba el texto desplazado. */
 .completa th:nth-child(1), .completa td:nth-child(1) { position: sticky; left: 0; z-index: 1; min-width: 80px; max-width: 80px; }
-.completa th:nth-child(2), .completa td:nth-child(2) { position: sticky; left: 80px; z-index: 1; min-width: 200px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; box-shadow: 1px 0 0 var(--line); }
+.completa th:nth-child(2), .completa td:nth-child(2) { position: sticky; left: 79px; z-index: 1; min-width: 200px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; box-shadow: 1px 0 0 var(--line); }
 .completa td:nth-child(-n+2) { background: var(--card); }
 .completa .filtros th { position: static; font-weight: 400; text-transform: none; padding: 2px 6px; }
 .completa .filtros th:nth-child(-n+2) { position: sticky; }
+/* En móvil las dos columnas fijas no dejan ver el resto: queda fijo solo el ticker. */
+@media (max-width: 640px) {
+  .completa th:nth-child(2), .completa td:nth-child(2), .completa .filtros th:nth-child(2) { position: static; }
+  .completa th:nth-child(1), .completa td:nth-child(1) { box-shadow: 1px 0 0 var(--line); }
+}
 .completa .filtros select { width: 100%; min-width: 90px; font-size: var(--fs-sm); }
 .completa th.verde { background: #c6e0b4; color: #000; }
 .completa td.good { background: #c6efce; color: #006100; }

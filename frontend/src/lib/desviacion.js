@@ -110,7 +110,7 @@ export const zbar = (z) => {
 export function columnas(etf, moneda) {
   const cols = [
     ['rank', '#', 0], ['ticker', 'Ticker', 1], ['name', etf ? 'Nombre' : 'Empresa', 1], ['sector', etf ? 'Categoría' : 'Sector', 1],
-    ['mcap_bn', moneda === 'CLP' ? 'Mkt cap (mil MM $)' : 'Mkt cap (MM)', 0], ['close', 'Precio', 0],
+    ['mcap_bn', `Mkt cap (mil MM ${moneda === 'CLP' ? 'CLP' : 'US$'})`, 0], ['close', 'Precio', 0],
     ['z', 'z 10a', 0], ['z5', 'z 5a', 0], ['z3', 'z 3a', 0], ['z1', 'z 1a', 0], ['z_log', 'z log', 0], ['banda', 'Banda', 1],
     ['m3', '-3σ', 0], ['dist_m3_pct', 'Dist. -3σ %', 0], ['m4', '-4σ', 0], ['dist_m4_pct', 'Dist. -4σ %', 0], ['slope_yr_pct', 'Tend. %/año', 0],
   ];

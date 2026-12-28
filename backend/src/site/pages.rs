@@ -25,10 +25,14 @@ fn items(list: &[(&str, &str)]) -> Value {
 fn about_page() -> Value {
     json!({
         "Sections": items(&[
-            ("Momentum residual", "La cartera de momentum de hoy: las acciones del S&P 500 con más retorno entre 12 y 2 meses atrás una vez descontados el mercado, el tamaño y el valor, ponderadas por el inverso de su volatilidad, con qué entra y sale respecto del mes anterior y el seguimiento de las carteras pasadas."),
-            ("ETFs por gestora", "Los ETFs de iShares, Vanguard, SPDR, Invesco y Schwab, sin bonos, preferentes ni divisas: momentum ajustado por riesgo y calidad (costo y tamaño) dentro de cada categoría. Es una foto de hoy."),
-            ("Modelo por score", "Scores de momentum, salud financiera y técnico para todo el S&P 500, su promedio y Markowitz sobre las mejores. Es una foto de hoy."),
-            ("Evaluador de empresas", "Análisis fundamental de cada acción del S&P 500: rentabilidad, crecimiento, caja, deuda, valoración, tendencia y comparación con competidores, con un veredicto por categoría. Es independiente de los scores y usa reglas generales que dependen del sector."),
+            ("Análisis fundamental", "Evaluador de empresas del S&P 500: rentabilidad, crecimiento, caja, deuda, valoración, tendencia y comparación con competidores, con un veredicto por categoría. No depende de los scores."),
+            ("Desviación estándar", "Canal de regresión del precio a 10, 5, 3 y 1 año para el S&P 500, los ETF y el IPSA: muestra qué está lejos de su tendencia."),
+            ("ETFs", "ETFs de iShares, Vanguard, SPDR, Invesco y Schwab (sin bonos, preferentes ni divisas), ordenados por momentum ajustado por riesgo, costo y tamaño."),
+            ("Acciones por score", "Scores de momentum, salud financiera y técnico del S&P 500, su promedio y carteras de Markowitz con las mejores."),
+            ("Momentum", "La cartera de momentum residual de hoy, qué entra y sale, el peso por sector y el seguimiento de las carteras pasadas."),
+            ("Panel SP500", "Calidad y valor, riesgo y retorno, ficha de cada empresa y carteras de gestores según sus formularios 13F."),
+            ("Sectores", "Los 11 ETF sectoriales SPDR: señal de rotación mensual y tendencia a 5 y 20 días frente al SPY."),
+            ("Visor", "Rendimientos, riesgo y comparación contra SPY de acciones de gran capitalización y de los ETFs más grandes."),
         ]),
         "Concepts": items(&[
             ("Momentum", "La idea de que las acciones que más subieron en los últimos meses tienden a seguir subiendo un tiempo. Se mide con el retorno de los meses 12 a 2 hacia atrás: el último mes se omite porque suele revertir."),
@@ -109,5 +113,20 @@ impl Builder {
             return self.missing("desviacion.html", "desviacion", "Sin canal de desviación estándar. Ejecute topwx desviacion (o el pipeline) en backend/ y vuelva a generar el sitio.");
         }
         self.write("desviacion.html", "desviacion", "desviacion", json!({"Universos": universos}))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::site::shell::{shell, Meta};
+
+    #[test]
+    fn about_describes_every_menu_group_in_order() {
+        let menu = shell("about", "about", &Meta::default(), "", Value::Null);
+        let groups: Vec<&str> = menu["Groups"].as_array().unwrap().iter().filter_map(|g| g["Label"].as_str().filter(|l| !l.is_empty()).or_else(|| g["Links"][0]["Label"].as_str())).collect();
+        let about = about_page();
+        let sections: Vec<&str> = about["Sections"].as_array().unwrap().iter().filter_map(|s| s["Name"].as_str()).collect();
+        assert_eq!(sections, groups);
     }
 }

@@ -37,6 +37,7 @@ export const METRICAS = {
 };
 
 export const AVISOS_ACCIONES = {
+  sin_fundamentales: 'La SEC aún no tiene un año fiscal completo de esta empresa (nueva o escindida): no se calculan fundamentales ni puntaje.',
   sin_acciones: 'No hay dato de acciones en circulación (típico de empresas con varias clases de acciones): no se calcula capitalización ni múltiplos.',
   inconsistente: 'Las acciones de la portada del informe no coinciden con las del balance: no se calcula capitalización ni múltiplos.',
   sin_verificar: 'Las acciones en circulación no se pudieron cotejar con ningún otro dato; los múltiplos son orientativos.',
@@ -133,7 +134,7 @@ export const columnasRepetidas = [
   col('Ticker', (r) => r.ticker, texto, { alinea: 'l' }),
   col('Gestores', (r) => r.n_gestores, puntos),
   col('Valor en total', (r) => r.valor, usd),
-  col('Quiénes la tienen', (r) => r.gestores.map((g) => g.nombre).join(' · '), texto, { alinea: 'l', recortar: true }),
+  col('Quiénes la tienen', (r) => r.gestores.map((g) => g.nombre).join(' · '), texto, { alinea: 'l', recortar: true, clase: () => 'larga' }),
 ];
 
 export const columnasMovimientos13f = [

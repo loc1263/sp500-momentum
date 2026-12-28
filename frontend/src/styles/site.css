@@ -43,7 +43,7 @@ h2.section { font-size: var(--fs-xxl); line-height: 1.2; font-weight: 700; lette
 .barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-4); }
 h1.marca { margin: 0; font-size: var(--fs-sm); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .corner { display: flex; gap: var(--space-2); }
-.corner .btn { padding: 3px 10px; font-size: var(--fs-sm); box-shadow: var(--shadow); }
+.corner .btn { display: inline-flex; align-items: center; padding: 3px 10px; font-size: var(--fs-sm); box-shadow: var(--shadow); }
 .corner .btn:hover { border-color: var(--muted); text-decoration: none; }
 .corner .btn.active { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 nav.tabs {
@@ -124,6 +124,10 @@ td.pos { background: color-mix(in srgb, var(--pos) 18%, transparent); }
 td.neg { background: color-mix(in srgb, var(--neg) 18%, transparent); }
 :root[data-theme="dark"] td.pos, :root[data-theme="dark"] td.neg { background: none; }
 td.name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+/* Sin puntero no hay title: la lista se muestra entera. */
+@media (hover: none), (max-width: 640px) { td.name.larga { min-width: 150px; white-space: normal; } }
+/* La columna fija cede ancho para que la lista quepa entera a su lado. */
+@media (max-width: 640px) { table:has(td.larga) td:first-child { white-space: normal; min-width: 116px; max-width: 116px; } }
 
 .pager {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
@@ -169,11 +173,13 @@ td.name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
   .filters input[type='number'] { width: 64px; }
   .btn, #theme, .seg button { min-height: 40px; }
   .corner { flex-wrap: wrap; gap: 6px; }
-  .corner .btn { display: inline-flex; align-items: center; padding: 6px 9px; font-size: var(--fs-md); white-space: nowrap; }
+  .corner .btn { padding: 6px 9px; font-size: var(--fs-md); white-space: nowrap; }
   th, td { padding: 6px 10px; }
   /* La primera columna queda fija al desplazar la tabla de lado */
   .wrap th:first-child, .wrap td:first-child { position: sticky; left: 0; z-index: 1; background: var(--card); box-shadow: 1px 0 0 var(--line); }
   .wrap thead th:first-child { background: var(--th); z-index: 2; }
+  /* La primera columna es fija: sin partir líneas taparía todos los valores */
+  .pares th:first-child, .pares td:first-child { white-space: normal; min-width: 124px; max-width: 124px; }
   /* Tablas como tarjetas: título, 4 métricas y «Ver más» para el resto (la fila entera se toca para expandir) */
   .wrap.tarjetas { overflow: visible; border: 0; background: none; box-shadow: none; }
   .tarjetas table, .tarjetas tbody { display: block; }
@@ -225,7 +231,7 @@ h2 {
 h2.section { text-transform: none; letter-spacing: -.015em; border: 0; padding: 0; font-size: var(--fs-xxl); }
 @media (max-width: 640px) { h2.section { font-size: var(--fs-xl); } }
 .sub.wide { max-width: none; }
-.best {
+.best:not(td) {
   background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--accent);
   border-radius: var(--radius); padding: var(--space-3) var(--space-4); margin: var(--space-4) 0; box-shadow: var(--shadow);
 }

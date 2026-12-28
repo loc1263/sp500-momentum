@@ -84,9 +84,9 @@ describe('desviacion.js', () => {
 
   it('las columnas cambian de rótulo según ETF y moneda', () => {
     const rot = (...a) => columnas(...a).map((c) => c[1]);
-    expect(rot(false, 'USD').includes('Mkt cap (MM)')).toBeTruthy();
-    expect(rot(false, 'CLP').includes('Mkt cap (mil MM $)')).toBeTruthy();
-    expect(!rot(true, 'USD').includes('Mkt cap (MM)')).toBeTruthy();
+    expect(rot(false, 'USD').includes('Mkt cap (mil MM US$)')).toBeTruthy();
+    expect(rot(false, 'CLP').includes('Mkt cap (mil MM CLP)')).toBeTruthy();
+    expect(!rot(true, 'USD').some((r) => r.startsWith('Mkt cap'))).toBeTruthy();
     expect(rot(true, 'USD').includes('Categoría')).toBeTruthy();
     expect(rot(false, 'USD').includes('Sector')).toBeTruthy();
   });

@@ -77,8 +77,10 @@ export function svgBarras({ filas, ref = null, aria, vacio = '', ancho, color })
   const W = Math.max(280, ancho);
   const small = W < 520;
   const doble = filas.some((f) => f.ant2 != null);
-  const fh = doble ? 42 : 30;
-  const m = { l: small ? 128 : 190, r: small ? 56 : 64, t: ref ? 26 : 8, b: 24 };
+  // En angosto el nombre va en su propia línea sobre las barras: a un lado se montaba sobre ellas y sus porcentajes.
+  const sobre = small ? 16 : 0;
+  const fh = (doble ? 42 : 30) + sobre;
+  const m = { l: small ? 44 : 190, r: small ? 56 : 64, t: ref ? 26 : 8, b: 24 };
   const w = W - m.l - m.r;
   const H = m.t + m.b + fh * Math.max(filas.length, 1);
   const abre = `<svg class="sx-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">`;
@@ -98,19 +100,27 @@ export function svgBarras({ filas, ref = null, aria, vacio = '', ancho, color })
     g += `<line x1="${X(v)}" x2="${X(v)}" y1="${m.t}" y2="${m.t + fh * filas.length}" stroke="var(--line)" stroke-width="${cero ? 1.5 : 0.7}"/>`;
     g += `<text x="${X(v)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--muted)">${cero ? '0%' : `${(v * 100).toFixed(paso < 0.01 ? 1 : 0)}%`}</text>`;
   }
-  const alto = doble ? 12 : fh - 12;
+  let punteada = '';
+  if (ref) {
+    const x = X(ref.v);
+    punteada = `<line x1="${x}" x2="${x}" y1="${m.t - 6}" y2="${m.t + fh * filas.length}" stroke="var(--fg)" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+  }
+  // Con los nombres dentro del área de dibujo, la línea va detrás de ellos y un borde del color de la tarjeta los separa.
+  const halo = small ? ' paint-order="stroke" stroke="var(--card)" stroke-width="4"' : '';
+  if (small) g += punteada;
+  const alto = doble ? 12 : fh - sobre - 12;
   filas.forEach((f, i) => {
     const y = m.t + i * fh;
     const v = f.v;
     const x0 = X(0);
     const x1 = X(v);
-    const cy = y + fh / 2;
-    const y1 = doble ? y + 5 : y + 6;
+    const cy = small ? y + 10 : y + fh / 2;
+    const y1 = y + sobre + (doble ? 5 : 6);
     const cy1 = y1 + alto / 2;
     const relleno = f.tenue ? 'var(--muted)' : v >= 0 ? 'var(--pos)' : 'var(--neg)';
     const op = f.tenue ? ' fill-opacity=".45"' : '';
     g += `<rect x="0" y="${cy - 5}" width="10" height="10" rx="2" fill="${color(f.tk)}"/>`;
-    g += `<text x="16" y="${cy + 4}" font-size="13" font-weight="650" fill="var(--fg)">${esc(f.tk)} <tspan font-weight="400" font-size="12" fill="var(--muted)">${esc(f.nombre)}</tspan></text>`;
+    g += `<text x="16" y="${cy + 4}"${halo} font-size="13" font-weight="650" fill="var(--fg)">${esc(f.tk)} <tspan font-weight="400" font-size="12" fill="var(--muted)">${esc(f.nombre)}</tspan></text>`;
     const tip = `${f.tk} ${f.nombre}: ${pct(v)}${f.ant == null ? '' : ` (hace 5 días: ${pct(f.ant)})`}${f.ant2 == null ? '' : ` (hace 20 días: ${pct(f.ant2)})`}`;
     g += `<rect x="${Math.min(x0, x1)}" y="${y1}" width="${Math.max(1, Math.abs(x1 - x0))}" height="${alto}" rx="2" fill="${relleno}"${op}><title>${esc(tip)}</title></rect>`;
     let fin = x1;
@@ -129,7 +139,7 @@ export function svgBarras({ filas, ref = null, aria, vacio = '', ancho, color })
   });
   if (ref) {
     const x = X(ref.v);
-    g += `<line x1="${x}" x2="${x}" y1="${m.t - 6}" y2="${m.t + fh * filas.length}" stroke="var(--fg)" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+    if (!small) g += punteada;
     g += `<text x="${x}" y="${m.t - 10}" text-anchor="middle" font-size="12" font-weight="650" fill="var(--fg)">${esc(ref.tk)} ${pct(ref.v, 1)}</text>`;
   }
   return `${abre}${g}</svg>`;

@@ -63,6 +63,7 @@ describe('AboutView', () => {
       Sources: [{ Name: 'Yahoo', Text: 'Precios' }], Limits: ['Sin dividendos', 'Sin costos'],
     });
     expect(w.textContent).toContain('momentum residual');
+    expect(w.textContent).toContain('análisis fundamental');
     expect($$(w, '.cards .item')).toHaveLength(2);
     expect(texto($(w, 'dt'))).toBe('Yahoo');
     expect($$(w, 'details li').map(texto)).toEqual(['Sin dividendos', 'Sin costos']);
@@ -223,6 +224,8 @@ describe('IndexView', () => {
     const s = $(w, 'section[data-case=seguimiento]');
     expect(texto($(s, 'h2'))).toBe('Seguimiento de carteras de 10 acciones');
     expect(s.textContent).toContain('cae 20% desde su entrada');
+    const rotulos = [...s.querySelectorAll('data-table')].map((t) => t.querySelector('td')?.parentElement.querySelectorAll('td[data-label]').length);
+    expect(rotulos.every((n) => n > 0)).toBeTruthy();
     expect(texto($(s, '.overview'))).toContain('Carteras seguidas 2');
     expect($$(s, 'tbody tr').length).toBeGreaterThanOrEqual(2);
     // Parte mostrando la más reciente; el selector lista las dos.

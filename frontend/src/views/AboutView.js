@@ -16,7 +16,7 @@ export class AboutView extends Elemento {
   }
 
   render() {
-    return pageGate(this.pagina, (page) => html`<div class="about"><h2>Qué es esta aplicación</h2><p>Calcula una cartera de <strong>momentum residual</strong> sobre el S&amp;P 500: cada mes se eligen las acciones que más subieron entre 12 y 2 meses atrás una vez descontado lo que explican el mercado, el tamaño y el valor, ponderadas por el inverso de su volatilidad. Muestra la cartera de hoy, no una simulación del pasado.</p><p class="muted">Herramienta de análisis personal y educativa. <strong>No es una recomendación de inversión.</strong></p><h2>Qué muestra cada sección</h2>${tarjetas(page.Body.Sections)}<h2>Conceptos clave</h2>${tarjetas(page.Body.Concepts)}<h2>Datos</h2><dl>${page.Body.Sources.map(
+    return pageGate(this.pagina, (page) => html`<div class="about"><h2>Qué es esta aplicación</h2><p>Reúne en un solo sitio el análisis fundamental de las empresas del S&amp;P 500, el canal de desviación estándar del precio, rankings de ETFs y acciones, una cartera de <strong>momentum residual</strong>, un panel del S&amp;P 500, la rotación por sectores y un visor de rendimientos. Todo muestra la foto de la última corrida.</p><p class="muted">Herramienta de análisis personal y educativa. <strong>No es una recomendación de inversión.</strong></p><h2>Qué muestra cada sección</h2>${tarjetas(page.Body.Sections)}<h2>Conceptos clave</h2>${tarjetas(page.Body.Concepts)}<h2>Datos</h2><dl>${page.Body.Sources.map(
       (i) => html`<dt>${i.Name}</dt><dd>${i.Text}</dd>`,
     )}</dl><details open><summary>Límites a tener presentes</summary><ul>${page.Body.Limits.map((l) => html`<li>${l}</li>`)}</ul></details></div>`);
   }

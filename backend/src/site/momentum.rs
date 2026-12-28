@@ -1,4 +1,4 @@
-// Página «Momentum» (Home): la cartera de momentum residual de hoy, qué entra y sale respecto de la anterior, el peso por sector y el
+// Página «Momentum»: la cartera de momentum residual de hoy, qué entra y sale respecto de la anterior, el peso por sector y el
 // seguimiento de las carteras pasadas.
 //
 // Autor: Luis Oyanader C + Claude

@@ -162,7 +162,7 @@ export class DesviacionView extends Elemento {
     let sello = nothing;
     if (estado) sello = html`<span id="dv-estado" class="muted">${estado}</span>`;
     else if (U) {
-      sello = html`<span id="dv-sello" class="muted">Datos al <b>${U.generado}</b> · <b>${U.rows.length}</b> ${U.etf ? 'ETF' : 'acciones'} · canal de <b>${U.N}</b> sesiones${U.moneda === 'CLP' ? ' · precios en pesos chilenos' : ''}</span>`;
+      sello = html`<span id="dv-sello" class="muted">Datos al <b>${U.generado}</b> · <b>${U.rows.length}</b> ${U.etf ? 'ETF' : U.rows.length === 1 ? 'acción' : 'acciones'} · canal de <b>${U.N}</b> sesiones${U.moneda === 'CLP' ? ' · precios en pesos chilenos' : ''}</span>`;
     }
     return html`<div class="controls"><div id="dv-universos" class="seg" role="tablist" aria-label="Universo">${repeat(
       page.Body.Universos,
@@ -173,13 +173,14 @@ export class DesviacionView extends Elemento {
 
   tarjetas(U) {
     const r = this.resumen;
-    const noun = U.etf ? 'ETF' : 'acciones';
+    const noun = (n) => (U.etf ? 'ETF' : n === 1 ? 'acción' : 'acciones');
+    const tocan = (n) => `${noun(n)} tocando la banda inferior`;
     return [
-      ['', 'Universo analizado', U.rows.length, `${noun} con historia suficiente${r.cortas ? `; ${r.cortas} con historia corta no cuentan en los horizontes que no alcanzan` : ''}`],
-      ['c10', '-3σ a 10 años', r.c10, `${noun} tocando la banda inferior`],
-      ['c5', '-3σ a 5 años', r.c5, `${noun} tocando la banda inferior`],
-      ['c3', '-3σ a 3 años', r.c3, `${noun} tocando la banda inferior`],
-      ['c1', '-3σ a 1 año', r.c1, `${noun} tocando la banda inferior`],
+      ['', 'Universo analizado', U.rows.length, `${noun(U.rows.length)} con historia suficiente${r.cortas ? `; ${r.cortas} con historia corta no ${r.cortas === 1 ? 'cuenta en los horizontes que no alcanza' : 'cuentan en los horizontes que no alcanzan'}` : ''}`],
+      ['c10', '-3σ a 10 años', r.c10, tocan(r.c10)],
+      ['c5', '-3σ a 5 años', r.c5, tocan(r.c5)],
+      ['c3', '-3σ a 3 años', r.c3, tocan(r.c3)],
+      ['c1', '-3σ a 1 año', r.c1, tocan(r.c1)],
       ['barata', 'Más barata hoy', r.barata.ticker, `${U.etf ? 'z log' : 'z'} ${fmt(r.barata[claveZ(U.etf)])} a 10 años`],
     ];
   }
@@ -253,10 +254,10 @@ export class DesviacionView extends Elemento {
 
   nota(U) {
     return html`<details class="dv-nota"><summary>Cómo leer esta sección</summary>${U.moneda === 'CLP'
-      ? html`<p id="dv-nota-clp"><b>IPSA:</b> precios y capitalización en pesos chilenos (CLP), de Yahoo Finance (bolsa de Santiago). La lista de acciones es fija (<code>backend/internal/desviacion/ipsa_lista.csv</code>) y se actualiza a mano cuando cambia la composición del índice, normalmente cada enero. Varias acciones tienen poca liquidez y los precios ajustados pueden mostrar saltos.</p>`
+      ? html`<p id="dv-nota-clp"><b>IPSA:</b> precios y capitalización en pesos chilenos (CLP), de Yahoo Finance (bolsa de Santiago). La lista de acciones es fija (<code>backend/src/desviacion/ipsa_lista.csv</code>) y se actualiza a mano cuando cambia la composición del índice, normalmente cada enero. Varias acciones tienen poca liquidez y los precios ajustados pueden mostrar saltos.</p>`
       : nothing}${U.etf
       ? html`<p id="dv-nota-etf"><b>ETF:</b> los índices crecen de forma exponencial, por eso el ranking se ordena por <b>z log</b> y la banda lineal puede engañar. Las señales -3σ son raras en índices amplios. Las materias primas pueden pasar años sin tendencia o cambiar de régimen, así que su canal es menos fiable. La lista es la de «ETFs por gestora» (iShares, Vanguard, SPDR, Invesco y Schwab, sin bonos, preferentes ni divisas; los que tienen historia suficiente) y se renueva con cada corrida; incluye ETF apalancados e inversos, cuyo precio decae por el rebalanceo diario y no sigue una tendencia estable, así que su canal no es interpretable.</p>`
-      : nothing}<p>Regresión lineal del cierre ajustado de las últimas 2500 sesiones (≈10 años), con bandas a ±1, ±2, ±3 y ±4 desviaciones estándar de los residuos (como el indicador de TradingView, escala lineal). <b>z</b> = (precio − línea) / σ.</p><p><b>Dist. -3σ / -4σ %</b>: cuánto debe moverse el precio para tocar la banda; negativo = tiene que caer, positivo = ya está por debajo de la banda; «—» = la banda cae bajo 0.</p><p><b>z 5a</b>, <b>z 3a</b> y <b>z 1a</b> son el mismo cálculo con solo los últimos 5, 3 y 1 años (≈1250, 750 y 250 sesiones), cada uno con su propia regresión y bandas. <b>z log</b> repite el cálculo en escala logarítmica, más justo para acciones que crecieron mucho.</p><p>La marca <span class="dv-dn">▼</span> junto al ticker señala una regresión con pendiente negativa: estar en -3σ puede reflejar una caída estructural y no solo un precio bajo. Las acciones con menos de 500 sesiones no se incluyen; las de menos de 2500 usan lo disponible.</p><p><b>Aviso:</b> esta sección es solo informativa y educativa. No constituye asesoría financiera ni recomendación de compra o venta. Depende de datos de terceros (Yahoo Finance) y el desempeño pasado no garantiza resultados futuros.</p></details>`;
+      : nothing}<p>Regresión lineal del cierre ajustado de las últimas 2500 sesiones (≈10 años), con bandas a ±1, ±2, ±3 y ±4 desviaciones estándar de los residuos (como el indicador de TradingView, escala lineal). <b>z</b> = (precio − línea) / σ.</p><p><b>Dist. -3σ / -4σ %</b>: cuánto debe moverse el precio para tocar la banda; negativo = tiene que caer, positivo = ya está por debajo de la banda; «—» = la banda cae bajo 0.</p><p><b>z 5a</b>, <b>z 3a</b> y <b>z 1a</b> son el mismo cálculo con solo los últimos 5, 3 y 1 años (≈1250, 750 y 250 sesiones), cada uno con su propia regresión y bandas. <b>z log</b> repite el cálculo en escala logarítmica, más justo para acciones que crecieron mucho.</p><p><b>Tend. %/año</b> es la tasa anual compuesta de una regresión en escala logarítmica de cada ventana; puede no coincidir con la inclinación de la línea del gráfico. La marca <span class="dv-dn">▼</span> junto al ticker señala una tendencia negativa a 10 años según esa tasa: estar en -3σ puede reflejar una caída estructural y no solo un precio bajo. Las acciones con menos de 500 sesiones no se incluyen; las de menos de 2500 usan lo disponible.</p><p><b>Aviso:</b> esta sección es solo informativa y educativa. No constituye asesoría financiera ni recomendación de compra o venta. Depende de datos de terceros (Yahoo Finance) y el desempeño pasado no garantiza resultados futuros.</p></details>`;
   }
 }
 definir('vista-desviacion', DesviacionView);

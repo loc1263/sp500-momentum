@@ -75,6 +75,15 @@ describe('sector.js', () => {
     expect(svg.includes('stroke-dasharray="4 4"')).toBeTruthy();
   });
 
+  it('en angosto pone el nombre en su línea, sobre las barras', () => {
+    const color = (tk) => colorSector(D.series, tk);
+    const angosto = svgBarras({ filas: filasBarras(D, 'ret20'), aria: 'a', ancho: 320, color });
+    const doc = new DOMParser().parseFromString(angosto, 'image/svg+xml');
+    const nombre = doc.querySelector('text[x="16"]');
+    const barra = [...doc.querySelectorAll('rect')].find((r) => r.querySelector('title'));
+    expect(Number(barra.getAttribute('y')) > Number(nombre.getAttribute('y'))).toBeTruthy();
+  });
+
   it('escapa el texto y avisa cuando no hay filas', () => {
     const vacio = svgBarras({ filas: [], aria: 'a', vacio: 'sin <datos>', ancho: 100, color: () => '' });
     expect(vacio.includes('sin &lt;datos&gt;')).toBeTruthy();
