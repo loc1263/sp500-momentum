@@ -4,7 +4,7 @@
     {
       "id": "2026-12-18",
       "inicio": "2026-12-18",
-      "ultima": "2026-12-30",
+      "ultima": "2026-12-31",
       "proxima_revision": "2027-01-17",
       "apertura": [
         "HPE",
@@ -126,6 +126,137 @@
           "ranura": 9,
           "entrada": "2026-12-18",
           "precio_entrada": 359.80999755859375,
+          "salida": null,
+          "precio_salida": null,
+          "motivo": null
+        }
+      ]
+    },
+    {
+      "id": "2026-12-31",
+      "inicio": "2026-12-31",
+      "ultima": "2026-12-31",
+      "proxima_revision": "2027-01-30",
+      "apertura": [
+        "MRNA",
+        "MRVL",
+        "HPE",
+        "DELL",
+        "TGT",
+        "HUM",
+        "MPC",
+        "BIIB",
+        "BEN",
+        "IEX"
+      ],
+      "bloqueadas": [],
+      "tenencias": [
+        {
+          "ticker": "MRNA",
+          "nombre": "Moderna",
+          "sector": "Health Care",
+          "ranura": 0,
+          "entrada": "2026-12-31",
+          "precio_entrada": 255.00999450683594,
+          "salida": null,
+          "precio_salida": null,
+          "motivo": null
+        },
+        {
+          "ticker": "MRVL",
+          "nombre": "Marvell Technology",
+          "sector": "Information Technology",
+          "ranura": 1,
+          "entrada": "2026-12-31",
+          "precio_entrada": 155.5399932861328,
+          "salida": null,
+          "precio_salida": null,
+          "motivo": null
+        },
+        {
+          "ticker": "HPE",
+          "nombre": "Hewlett Packard Enterprise",
+          "sector": "Information Technology",
+          "ranura": 2,
+          "entrada": "2026-12-31",
+          "precio_entrada": 48.689998626708984,
+          "salida": null,
+          "precio_salida": null,
+          "motivo": null
+        },
+        {
+          "ticker": "DELL",
+          "nombre": "Dell Technologies",
+          "sector": "Information Technology",
+          "ranura": 3,
+          "entrada": "2026-12-31",
+          "precio_entrada": 357.6000061035156,
+          "salida": null,
+          "precio_salida": null,
+          "motivo": null
+        },
+        {
+          "ticker": "TGT",
+          "nombre": "Target Corporation",
+          "sector": "Consumer Staples",
+          "ranura": 4,
+          "entrada": "2026-12-31",
+          "precio_entrada": 156.9499969482422,
+          "salida": null,
+          "precio_salida": null,
+          "motivo": null
+        },
+        {
+          "ticker": "HUM",
+          "nombre": "Humana",
+          "sector": "Health Care",
+          "ranura": 5,
+          "entrada": "2026-12-31",
+          "precio_entrada": 439.6000061035156,
+          "salida": null,
+          "precio_salida": null,
+          "motivo": null
+        },
+        {
+          "ticker": "MPC",
+          "nombre": "Marathon Petroleum",
+          "sector": "Energy",
+          "ranura": 6,
+          "entrada": "2026-12-31",
+          "precio_entrada": 379.1199951171875,
+          "salida": null,
+          "precio_salida": null,
+          "motivo": null
+        },
+        {
+          "ticker": "BIIB",
+          "nombre": "Biogen",
+          "sector": "Health Care",
+          "ranura": 7,
+          "entrada": "2026-12-31",
+          "precio_entrada": 302.69000244140625,
+          "salida": null,
+          "precio_salida": null,
+          "motivo": null
+        },
+        {
+          "ticker": "BEN",
+          "nombre": "Franklin Resources",
+          "sector": "Financials",
+          "ranura": 8,
+          "entrada": "2026-12-31",
+          "precio_entrada": 30.270000457763672,
+          "salida": null,
+          "precio_salida": null,
+          "motivo": null
+        },
+        {
+          "ticker": "IEX",
+          "nombre": "IDEX Corporation",
+          "sector": "Industrials",
+          "ranura": 9,
+          "entrada": "2026-12-31",
+          "precio_entrada": 225.6699981689453,
           "salida": null,
           "precio_salida": null,
           "motivo": null
